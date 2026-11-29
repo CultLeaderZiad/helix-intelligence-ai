@@ -470,6 +470,7 @@ async def assert_can_spend(
                 "swipe_files": True,
                 "team_accounts": True,
                 "monitors": True,
+                "ask_helix": True,
                 "deep_search": True,
             }
         )

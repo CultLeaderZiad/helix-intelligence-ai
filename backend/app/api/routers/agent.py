@@ -14,7 +14,8 @@ from app.models.user import User
 from app.services import agent_conversation_service as conversations, agent_service, billing_service
 
 logger = logging.getLogger(__name__)
-router = APIRouter(dependencies=[Depends(require_feature("discover"))])
+# Ask Helix is part of the Growth and Pro plans (the ask_helix flag), enforced here on every route of the agent.
+router = APIRouter(dependencies=[Depends(require_feature("ask_helix"))])
 _limit = Depends(account_rate_limit("account-write", "ACCOUNT_WRITE_LIMIT", "ACCOUNT_WRITE_WINDOW_S"))
 
 

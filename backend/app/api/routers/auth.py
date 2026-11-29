@@ -72,6 +72,7 @@ async def build_session_response(db: AsyncSession, user: User, access_token: str
             "swipe_files": True,
             "team_accounts": True,
             "monitors": True,
+            "ask_helix": True,
         }
         daily_limit = None
         daily_remaining = 999999.0

@@ -95,8 +95,9 @@ export function DraftsFolder({ className = "" }) {
           </div>
         </div>
       ) : null}
-      <button type="button" aria-label={c.open} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="h-[140px] w-[165px] rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/30">
-        <Folder size="cs" />
+      <button type="button" aria-label={c.open} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="h-[100px] w-[120px] rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:h-[140px] sm:w-[165px]">
+        <Folder size="xs" className="sm:hidden" />
+        <Folder size="cs" className="hidden sm:flex" />
       </button>
     </div>
   )

@@ -6,17 +6,19 @@ import { useLanguage } from "@/context/LanguageContext"
 import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
 import { ModelPicker } from "@/components/ui/prompt-box/ModelPicker"
 import { ConversationHistory } from "@/features/agent/ConversationHistory"
+import { RichText } from "@/features/agent/RichText"
 import { HISTORY_COPY } from "@/features/agent/historyCopy"
 import { DraftsFolder } from "@/features/library/DraftsFolder"
 
-export const ASSISTANT_NAME = "Cyreax-Z.1"
+export const ASSISTANT_NAME = "Cyreax Nova Flash"
 const MAX_REFERENCES = 5
 const MENTION_PATTERN = /(^|\s)@([^\s@]{0,40})$/
 
 export const AGENT_COPY = {
   en: {
     title: "Ask Helix",
-    intro: "Ask about your saved ads, monitors, stored searches and competitors. Type @ to point at a search, draft, board or monitor. Helix only reads your workspace; anything it suggests runs only after you approve it.",
+    heroTitle: "What should we find for you?",
+    intro: "Helix reads your searches, monitors and boards, and never acts without your approval.",
     placeholder: "e.g. What is Acme doing this month?",
     placeholders: ["Ask about your ads, monitors or competitors", "Type @ to mention a search, draft or board", "Hold the arrow to think harder"],
     usage: (u, c) => `${u} of ${c} questions used today`,
@@ -29,7 +31,7 @@ export const AGENT_COPY = {
     stopped: "Stopped.",
     ...HISTORY_COPY.en,
     analysing: "Analysing…",
-    label: "AI answer based on your workspace data. Check important facts.",
+    label: "Check important facts.",
     model: "Model",
     modelDescription: "Reads your workspace and the Helix knowledge base, and only suggests changes.",
     holdHint: "Hold to think harder",
@@ -67,7 +69,8 @@ export const AGENT_COPY = {
   },
   ar: {
     title: "اسأل Helix",
-    intro: "اسأل عن إعلاناتك المحفوظة والمراقبة وعمليات البحث المخزّنة والمنافسين. اكتب @ للإشارة إلى بحث أو مسودة أو لوحة أو مراقبة. Helix يقرأ مساحة عملك فقط، وأي إجراء يقترحه لا يُنفَّذ إلا بعد موافقتك.",
+    heroTitle: "ما الذي نبحث عنه لك؟",
+    intro: "Helix يقرأ بحثك ومراقباتك ولوحاتك، ولا يفعل شيئاً دون موافقتك.",
     placeholder: "مثال: ماذا تفعل Acme هذا الشهر؟",
     placeholders: ["اسأل عن إعلاناتك أو مراقباتك أو منافسيك", "اكتب @ للإشارة إلى بحث أو مسودة أو لوحة", "اضغط مطولاً على السهم ليفكر أكثر"],
     usage: (u, c) => `استُخدم ${u} من ${c} سؤال اليوم`,
@@ -80,7 +83,7 @@ export const AGENT_COPY = {
     stopped: "تم الإيقاف.",
     ...HISTORY_COPY.ar,
     analysing: "جارٍ التحليل…",
-    label: "إجابة بالذكاء الاصطناعي مبنية على بيانات مساحة عملك. تحقّق من المعلومات المهمة.",
+    label: "تحقّق من المعلومات المهمة.",
     model: "النموذج",
     modelDescription: "يقرأ مساحة عملك وقاعدة معرفة Helix، ويقترح التغييرات فقط.",
     holdHint: "اضغط مطولاً ليفكر أكثر",
@@ -355,10 +358,10 @@ export function AgentPage() {
             {t.refs?.length ? (
               <p className="self-end text-xs text-text-muted">{c.attached}: {t.refs.map((r) => r.label).join(" · ")}</p>
             ) : null}
-            <div className="rounded-lg border border-border p-3">
+            <div className="rounded-xl border border-border bg-surface/40 p-4">
               {t.a ? (
                 <>
-                  <p className="whitespace-pre-wrap text-sm text-text" dir="auto">{t.a.answer}</p>
+                  <RichText text={t.a.answer} />
                   {t.a.citations?.length ? (
                     <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x) => `${x.type}:${x.id}`).join(", ")}</p>
                   ) : null}
@@ -388,6 +391,13 @@ export function AgentPage() {
       </section>
 
       {error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : null}
+
+      {turns.length === 0 && !pending ? (
+        <div className="text-center">
+          <h1 className="text-balance text-3xl font-semibold tracking-tight text-text sm:text-4xl">{c.heroTitle}</h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-text-muted">{c.intro}</p>
+        </div>
+      ) : null}
 
       <div className="mx-auto flex w-full max-w-[960px] flex-col items-stretch gap-3 sm:flex-row sm:items-center">
       <div className="relative min-w-0 flex-1">
@@ -458,6 +468,20 @@ export function AgentPage() {
       <DraftsFolder className="flex shrink-0 justify-center" />
       </div>
 
+      {turns.length === 0 && !pending ? (
+        <section aria-label={c.shortcutsTitle} className="flex flex-col gap-2">
+          <p className="text-xs text-text-muted">{c.shortcutsTitle}</p>
+          <div className="flex flex-wrap gap-2">
+            {SHORTCUTS.map((shortcut) => (
+              <button key={shortcut.id} type="button" onClick={() => runShortcut(shortcut)}
+                className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-text transition hover:border-white/30">
+                {c.shortcuts[shortcut.id].label}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <details className="rounded-lg border border-border p-4" open={Boolean(params.get("ad"))}>
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-text">
           <Sparkles className="h-4 w-4" aria-hidden="true" /> {c.genTitle}
@@ -509,33 +533,18 @@ export function AgentPage() {
         ) : null}
       </details>
 
-      {turns.length === 0 && !pending ? (
-        <section aria-label={c.shortcutsTitle} className="flex flex-col gap-2">
-          <p className="text-xs text-text-muted">{c.shortcutsTitle}</p>
-          <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map((shortcut) => (
-              <button key={shortcut.id} type="button" onClick={() => runShortcut(shortcut)}
-                className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-text transition hover:border-white/30">
-                {c.shortcuts[shortcut.id].label}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <header>
-        <h1 className="text-2xl font-semibold text-text">{c.title}</h1>
-        <p className="mt-1 text-sm text-text-muted">{c.intro}</p>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-text-faint">
         <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-text hover:border-white/30 max-sm:min-h-10">
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-text hover:border-white/30 max-sm:min-h-10">
           <History className="h-3.5 w-3.5" aria-hidden="true" /> {c.history}
         </button>
         {limits ? (
-          <p className="mt-1 text-xs text-text-faint">
-            {c.usage(limits.messages_used, limits.messages_per_day)} · {c.genUsage(limits.generations_used, limits.generations_per_day)}
-          </p>
+          <span>{c.usage(limits.messages_used, limits.messages_per_day)} · {c.genUsage(limits.generations_used, limits.generations_per_day)}</span>
         ) : null}
-      </header>
+      </div>
+
+
+
 
       {showHistory ? (
         <ConversationHistory c={c} lang={lang} activeId={conversationId} refreshKey={historyTick} disabled={pending}

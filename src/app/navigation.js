@@ -42,7 +42,7 @@ export const NAV_SECTIONS = [
     path: "/agent",
     label: "Ask Helix",
     icon: MessageSquare,
-    feature: "discover",
+    feature: "ask_helix",
     description: "Ask about your saved ads, monitors and competitors; draft new ads.",
     status: "live",
   },

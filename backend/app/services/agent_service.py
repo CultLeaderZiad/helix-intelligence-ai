@@ -41,8 +41,8 @@ from app.models.usage_log import UsageLog
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
-PROMPT_VERSION = "agent-v3"
-ASSISTANT_NAME = "Cyreax-Z.1"
+PROMPT_VERSION = "agent-v4"
+ASSISTANT_NAME = "Cyreax Nova Flash"
 # How hard a question is worked: tool steps and time. quick answers fast, deep checks twice.
 EFFORTS = ("quick", "think", "deep")
 RESULT_CHARS = 6000
@@ -334,6 +334,9 @@ def system_prompt(lang: str, effort: str = "think") -> str:
         "Once you know the goal, ground the advice in their recent searches and the knowledge base. "
         "You cannot see anyone's social posts, stories, hashtags or performance: say so, give general guidance from the "
         "knowledge base only, and never claim to know what worked for a company. "
+        "Style: professional and brief. Lead with the answer in one sentence, then at most five short bullet points "
+        "or numbered steps, under 120 words in total unless the user asks for depth. No greeting, no recap of the "
+        "question, no closing offer such as 'let me know', no emojis. Use **bold** only for the key term of a point. "
         + ("Answer briefly and directly. " if effort == "quick" else "")
         + ("Take extra care: cross-check tool results and references against each other before you answer. " if effort == "deep" else "")
         + f"Answer in {'Arabic' if lang == 'ar' else 'English'}."

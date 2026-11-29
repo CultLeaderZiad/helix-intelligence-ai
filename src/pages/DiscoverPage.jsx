@@ -366,7 +366,7 @@ export function DiscoverPage() {
   })
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex flex-col lg:min-h-0 lg:flex-1">
       <OnboardingTour 
         user={user} 
         enabled={tourEnabled} 
@@ -425,7 +425,7 @@ export function DiscoverPage() {
         onFresh={runFresh}
         onCancel={() => setStoredOffer(null)}
       />
-      <ArchiveSearch />
+      <ArchiveSearch defaultOpen={false} />
 
       {showProgress ? (
         <JobProgress
@@ -459,7 +459,7 @@ export function DiscoverPage() {
         />
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex lg:min-h-0 lg:flex-1">
         {/* Below lg the rail is an overlay so the table keeps full width. */}
         {filtersOpen && !isBelowLg ? (
           <FilterRail
@@ -495,7 +495,7 @@ export function DiscoverPage() {
         {!(isBelowLg && inspectorOpen) ? (
           <section
             id="tour-results-area"
-            className="flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
+            className="flex min-w-0 flex-1 flex-col overflow-x-hidden lg:overflow-y-auto"
             aria-label={t("discoveryResults")}
           >
             {phase === PHASE.IDLE && items.length === 0 && !displayJob?.entity_profile && latestSearch?.query ? (

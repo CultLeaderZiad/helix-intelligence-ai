@@ -1,8 +1,8 @@
 import { useLanguage } from "@/context/LanguageContext"
 
 const FEATURE_LABELS = {
-  en: { discover: "Discover: search Meta's Ad Library", swipe_files: "Swipe Files & shareable boards", monitors: "Competitor monitors with digests", team_accounts: "Team accounts and shared boards" },
-  ar: { discover: "الاستكشاف: ابحث في مكتبة إعلانات Meta", swipe_files: "ملفات الإلهام ولوحات قابلة للمشاركة", monitors: "مراقبة المنافسين مع ملخصات", team_accounts: "حسابات الفريق ولوحات مشتركة" },
+  en: { discover: "Discover: search Meta's Ad Library", swipe_files: "Swipe Files & shareable boards", monitors: "Competitor monitors with digests", team_accounts: "Team accounts and shared boards", ask_helix: "Ask Helix, the AI assistant" },
+  ar: { discover: "الاستكشاف: ابحث في مكتبة إعلانات Meta", swipe_files: "ملفات الإلهام ولوحات قابلة للمشاركة", monitors: "مراقبة المنافسين مع ملخصات", team_accounts: "حسابات الفريق ولوحات مشتركة", ask_helix: "اسأل Helix، المساعد الذكي" },
 }
 
 export const en = {

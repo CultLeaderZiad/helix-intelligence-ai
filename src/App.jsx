@@ -234,7 +234,7 @@ export default function App() {
                       <Route path="/discover" element={<DiscoverPage />} />
                       <Route path="/monitors" element={<FeaturePage feature="monitors"><MonitorsPage /></FeaturePage>} />
                       <Route path="/advertisers/:brandId" element={<FeaturePage feature="discover"><AdvertiserPage /></FeaturePage>} />
-                      <Route path="/agent" element={<FeaturePage feature="discover"><AgentPage /></FeaturePage>} />
+                      <Route path="/agent" element={<FeaturePage feature="ask_helix"><AgentPage /></FeaturePage>} />
                       <Route path="/swipe-files" element={<FeaturePage feature="swipe_files"><SwipeFilesPage /></FeaturePage>} />
                       <Route path="/access" element={<BillingPage />} />
                       <Route path="/billing" element={<Navigate to="/access" replace />} />

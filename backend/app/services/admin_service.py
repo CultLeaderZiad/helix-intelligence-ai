@@ -87,6 +87,7 @@ GRANTABLE_FEATURES = frozenset({
     "swipe_files",
     "monitors",
     "team_accounts",
+    "ask_helix",
 })
 
 # Credential-bearing keys live in organizations.custom_feature_flags (Hunter

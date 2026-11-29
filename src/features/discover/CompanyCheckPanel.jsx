@@ -88,7 +88,6 @@ export function CompanyCheckPanel({ query, adCount }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-text">{c.title}</h2>
-          {state.status === "idle" ? <p className="mt-1 max-w-2xl text-xs text-text-muted">{c.hint}</p> : null}
         </div>
         {state.status === "idle" || state.status === "error" ? (
           <button type="button" onClick={run} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-2">{c.run}</button>

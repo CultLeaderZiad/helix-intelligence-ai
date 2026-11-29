@@ -13,6 +13,7 @@ const FEATURES = [
   { flag: "discover", copy: "featureDiscover" },
   { flag: "monitors", copy: "featureMonitors" },
   { flag: "swipe_files", copy: "featureBoards" },
+  { flag: "ask_helix", copy: "featureAskHelix" },
 ]
 
 /** Stored Metapi record counts from /account/usage/today; nothing when absent. */

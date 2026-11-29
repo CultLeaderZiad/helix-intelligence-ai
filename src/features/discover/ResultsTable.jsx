@@ -39,7 +39,7 @@ export function ResultsTable({ items, selectedId, onSelect, footer = null }) {
   }
 
   return (
-    <div className="min-w-0 flex-1 overflow-auto">
+    <div className="min-w-0 flex-1 overflow-x-auto lg:overflow-auto">
       <table className="w-full min-w-[720px] border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-surface">
           <tr className="border-b border-border-strong">

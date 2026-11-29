@@ -10,7 +10,7 @@ const renderPage = () => render(<LanguageProvider><MemoryRouter><AgentPage /></M
 
 const SEARCH = { type: "search", id: "gym shoes", label: "gym shoes", hint: "Search · 12 ads · 2026-11-20" }
 const DRAFT = { type: "draft", id: "d1", label: "Ramadan plan", hint: "Draft · رمضان عروض" }
-const ANSWER = { answer: "Acme pushes discounts.", citations: [], proposals: [], assistant: "Cyreax-Z.1", references_used: [] }
+const ANSWER = { answer: "Acme pushes discounts.", citations: [], proposals: [], assistant: "Cyreax Nova Flash", references_used: [] }
 
 // The page also has the draft form's text boxes, so the prompt box is found by its slot.
 function textbox() {
@@ -40,8 +40,8 @@ afterEach(cleanup)
 describe("Ask Helix prompt box", () => {
   it("shows the assistant name in the model picker and the real usage", async () => {
     renderPage()
-    expect(ASSISTANT_NAME).toBe("Cyreax-Z.1")
-    expect(screen.getByRole("button", { name: "Model: Cyreax-Z.1" })).toBeTruthy()
+    expect(ASSISTANT_NAME).toBe("Cyreax Nova Flash")
+    expect(screen.getByRole("button", { name: "Model: Cyreax Nova Flash" })).toBeTruthy()
     expect(await screen.findByText("1 of 5 questions used today · 0 of 3 generations used today")).toBeTruthy()
   })
 
@@ -70,7 +70,7 @@ describe("Ask Helix prompt box", () => {
     expect(options.references).toEqual([{ type: "draft", id: "d1", label: "Ramadan plan" }])
     expect(options.effort).toBe("quick")   // a tap sends at the first effort
     expect(await screen.findByText("Acme pushes discounts.")).toBeTruthy()
-    expect(screen.getByText(/Cyreax-Z\.1 · AI answer based on your workspace data/)).toBeTruthy()
+    expect(screen.getByText(/Cyreax Nova Flash · Check important facts/)).toBeTruthy()
   })
 
   it("a quick-start window attaches the user's latest search and asks at once", async () => {

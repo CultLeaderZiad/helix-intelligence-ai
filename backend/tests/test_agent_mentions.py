@@ -92,7 +92,7 @@ async def test_mentioned_things_reach_the_model_as_data_and_are_reported_back(mo
     assert f"private note marker {s}" in block           # the user mentioned this draft, so its notes are included
     assert 'type="monitor"' in block and f"Watch Acme {s}" in block
     assert [r["type"] for r in out["references_used"]] == ["search", "draft", "board", "monitor", "ad"]
-    assert out["references_missing"] == [] and out["assistant"] == "Cyreax-Z.1"
+    assert out["references_missing"] == [] and out["assistant"] == "Cyreax Nova Flash"
 
 
 @pytest.mark.asyncio

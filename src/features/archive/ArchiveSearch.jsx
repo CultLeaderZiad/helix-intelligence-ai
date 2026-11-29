@@ -17,8 +17,9 @@ function day(iso) {
  * Search ads this workspace already has (archive + saved), Postgres full-text
  * on the server, EN and AR. Costs 0 Metapi records; results are real rows.
  */
-export function ArchiveSearch() {
+export function ArchiveSearch({ defaultOpen = true }) {
   const w9 = useW9Copy()
+  const [open, setOpen] = useState(defaultOpen)
   const [q, setQ] = useState("")
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -40,6 +41,15 @@ export function ArchiveSearch() {
     }
   }
 
+  if (!open) {
+    return (
+      <div className="border-b border-border px-4 py-1.5">
+        <button type="button" onClick={() => setOpen(true)} className="text-xs text-text-muted underline-offset-2 hover:text-text hover:underline">
+          {w9.archiveSearchLabel}
+        </button>
+      </div>
+    )
+  }
   const archive = result?.archive?.items ?? []
   const saved = result?.saved?.items ?? []
   return (
