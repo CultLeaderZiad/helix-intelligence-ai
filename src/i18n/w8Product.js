@@ -66,7 +66,7 @@ export const en = {
   boardsLockedBody: "Request access and an admin can turn on Boards for your workspace.",
   requestAccess: "Request access",
   // Access page: what exists, what this workspace has, what happens next.
-  accessIntro: "Access is granted by an administrator, not purchased. Helix is invite-only while Discover is being proven; an admin reviews each request and turns features on per workspace.",
+  accessIntro: "Pick a plan below to subscribe, or ask an administrator for access. Your plan decides what this workspace can use.",
   accessFeaturesTitle: "What this workspace can use",
   accessGranted: "on",
   accessNotGranted: "off",
@@ -265,7 +265,7 @@ export const ar = {
   boardsLockedTitle: "اللوحات غير مفعّلة لمساحة العمل هذه",
   boardsLockedBody: "اطلب الوصول ويمكن للمسؤول تفعيل اللوحات لمساحة عملك.",
   requestAccess: "طلب الوصول",
-  accessIntro: "يمنح المشرف صلاحية الوصول ولا يتم شراؤها. Helix متاح بالدعوة فقط أثناء التحقق من الاستكشاف؛ يراجع المسؤول كل طلب ويفعّل الميزات لكل مساحة عمل.",
+  accessIntro: "اختر خطة من الخطط أدناه للاشتراك، أو اطلب الوصول من المسؤول. خطتك تحدد ما يمكن لمساحة العمل هذه استخدامه.",
   accessFeaturesTitle: "ما يمكن لمساحة العمل هذه استخدامه",
   accessGranted: "مفعّل",
   accessNotGranted: "غير مفعّل",

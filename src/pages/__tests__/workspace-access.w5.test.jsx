@@ -16,11 +16,11 @@ vi.mock("@/hooks/useRecordUsage", () => ({ useRecordUsage: () => ({ usage: null,
 afterEach(() => { cleanup(); localStorage.clear() })
 
 describe("W5 access, not purchase", () => {
-  it("explains manual approval without trial, prices or checkout", () => {
+  it("explains plans and access requests without inventing prices or checkout", () => {
     state.status = "pending"
     render(<LanguageProvider><MemoryRouter><BillingPage /></MemoryRouter></LanguageProvider>)
     expect(screen.getByRole("heading", { name: "Access & Usage" })).toBeTruthy()
-    expect(screen.getByText(/Access is granted by an administrator, not purchased/)).toBeTruthy()
+    expect(screen.getByText(/Pick a plan below to subscribe, or ask an administrator for access/)).toBeTruthy()
     expect(screen.queryByText(/select a plan|free trial|checkout|\$\d/i)).toBeNull()
     expect(screen.getByText(/What happens next/)).toBeTruthy()
     expect(screen.getByRole("link", { name: "support@cyreax.com" }).getAttribute("href")).toBe("mailto:support@cyreax.com")

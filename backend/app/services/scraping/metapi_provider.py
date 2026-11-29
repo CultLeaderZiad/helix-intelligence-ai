@@ -179,7 +179,7 @@ class MetapiProvider(ScraperProvider):
             return []
 
         if progress_callback:
-            await progress_callback(0, "Initiating Domain Trace via Metapi...")
+            await progress_callback(0, "Starting the search...")
 
         try:
             page_id = page_id_from_query(query)
@@ -301,7 +301,7 @@ class MetapiProvider(ScraperProvider):
             await asyncio.sleep(delay)
             delay = min(delay * 1.4, 6.0)
             if progress_callback:
-                await progress_callback(int(time.monotonic() - started), "Scraping live Meta Ad Library via Metapi...")
+                await progress_callback(int(time.monotonic() - started), "Searching the Meta Ad Library live...")
             status_resp = await safe_request_async(
                 "GET", f"https://api.metapi.io/v1/tasks/{task_id}/status", headers=headers,
                 timeout=45.0, allowed_hosts=hosts,

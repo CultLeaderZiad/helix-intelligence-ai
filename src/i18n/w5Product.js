@@ -46,7 +46,7 @@ export const w5Product = {
     accountSupportLead: "Account help:",
     grantRequired: "Access pending administrator approval", grantUnavailable: "This feature is not enabled for your workspace.",
     generationAction: "Generate creative", generationBusy: "Generating…", usageLimitReached: "Workspace usage limit reached",
-    sourceDocs: "Read the documentation", accessDescription: "Access is granted by an administrator, not purchased. Submit a request and review the server-reported status.",
+    sourceDocs: "Read the documentation", accessDescription: "Subscribe to a plan or submit an access request, and review the server-reported status.",
   },
   ar: {
     backToWorkspace: "العودة إلى مساحة العمل", adminGroup_Overview: "نظرة عامة", adminGroup_Accounts: "الحسابات", adminGroup_Billing: "الاستخدام", adminGroup_Data: "البيانات", adminGroup_System: "النظام", "adminNav_dashboard": "نظرة عامة", "adminNav_organizations": "المؤسسات", "adminNav_access-requests": "طلبات الوصول", "adminNav_users": "المستخدمون", "adminNav_support": "طلبات الدعم", "adminNav_updates": "التحديثات", "adminNav_health": "حالة النظام المرصودة", "adminNav_audit-log": "سجل التدقيق",
@@ -95,6 +95,6 @@ export const w5Product = {
     accountSupportLead: "مساعدة الحساب:",
     grantRequired: "الوصول بانتظار موافقة المشرف", grantUnavailable: "هذه الميزة غير مفعّلة لمساحة عملك.",
     generationAction: "إنشاء محتوى إعلاني", generationBusy: "جارٍ الإنشاء…", usageLimitReached: "تم بلوغ حد استخدام مساحة العمل",
-    sourceDocs: "قراءة التوثيق", accessDescription: "يمنح المشرف صلاحية الوصول ولا يتم شراؤها. أرسل طلباً وراجع الحالة الواردة من الخادم.",
+    sourceDocs: "قراءة التوثيق", accessDescription: "اشترك في خطة أو أرسل طلب وصول، وراجع الحالة الواردة من الخادم.",
   },
 }
