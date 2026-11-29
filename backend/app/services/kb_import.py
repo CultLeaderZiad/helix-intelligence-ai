@@ -196,7 +196,7 @@ async def import_files(db: AsyncSession, actor_id: str, uploads: List[Tuple[str,
     for name, raw in entries:
         text = _decode(raw, name)
         if text is None:
-            skipped.append({"name": name, "reason": "no readable text (scanned or protected?)"})
+            skipped.append({"name": name, "reason": "no readable text (scanned or protected?)" if name.lower().endswith(".pdf") else "not a text file"})
             continue
         doc_title = custom_title or document_title(text, name)
         try:

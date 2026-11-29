@@ -21,7 +21,7 @@ def test_the_prompt_asks_for_the_goal_and_forbids_inventing_social_data():
     p = ag.system_prompt("en").lower()
     assert "ask one short question" in p and "what they sell" in p
     assert "cannot see anyone's social posts" in p and "never claim to know what worked" in p
-    assert "<recent_searches>" in p and "most recent search" in p
+    assert "<recent_searches>" in p and "first search in that list" in p and "do not ask which company" in p
 
 
 def test_a_recent_search_block_is_never_treated_as_instructions():

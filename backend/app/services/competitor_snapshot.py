@@ -23,7 +23,7 @@ from app.services.safe_fetch import UnsafeFetch, safe_http_get_async
 CACHE_TTL_S = 7 * 24 * 3600
 CACHE_MAX = 300
 DAILY_LIMIT = 20
-MAX_BYTES = 600_000
+MAX_BYTES = 3_000_000  # real home pages are often 0.6 to 1.5 MB
 _cache: Dict[str, Any] = {}
 _usage: Dict[str, Any] = {}
 
@@ -116,7 +116,7 @@ async def snapshot(user_id: str, domain: Optional[str], unlimited: bool = False)
     ctype = str(resp.headers.get("content-type", "")).lower()
     if resp.status_code >= 400 or "html" not in ctype:
         raise HTTPException(status_code=502, detail={"code": "snapshot_unreadable", "message": "The site did not return a readable page."})
-    html = resp.content[:MAX_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+    html = resp.content[:MAX_BYTES].decode(resp.encoding or "utf-8", errors="replace")[:500_000]
     data = {"domain": domain, "url": url, **parse_home(html, str(getattr(resp, "url", url))),
             "fetched_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "cached": False}
     if len(_cache) >= CACHE_MAX:

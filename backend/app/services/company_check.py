@@ -22,7 +22,8 @@ from app.services.safe_fetch import UnsafeFetch, safe_http_get_async
 
 CACHE_TTL_S = 7 * 24 * 3600
 CACHE_MAX = 300
-MAX_BYTES = 600_000
+MAX_BYTES = 3_000_000   # real home pages are often 0.6 to 1.5 MB
+PARSE_CHARS = 500_000    # only the start of the page is read for tags
 SMALL_BYTES = 200_000
 AI_CRAWLERS = ("GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "CCBot")
 _cache: Dict[str, Any] = {}
@@ -164,13 +165,13 @@ def other_libraries(domain: Optional[str], name: Optional[str]) -> List[Dict[str
 
 async def _get(url: str, max_bytes: int) -> Optional[str]:
     try:
-        resp = await safe_http_get_async(url, timeout=6.0, max_redirects=3, max_bytes=max_bytes,
+        resp = await safe_http_get_async(url, timeout=12.0 if max_bytes >= MAX_BYTES else 6.0, max_redirects=3, max_bytes=max_bytes,
                                          headers={"User-Agent": "HelixBot/1.0 (+public files, a few requests)", "Accept": "*/*"})
     except (UnsafeFetch, OSError, ValueError, Exception):
         return None
     if resp.status_code != 200:
         return None
-    return resp.content[:max_bytes].decode(resp.encoding or "utf-8", errors="replace")
+    return resp.content[:max_bytes].decode(resp.encoding or "utf-8", errors="replace")[:PARSE_CHARS]
 
 
 _PLATFORM_DOMAINS = ("facebook.com", "fb.com", "fb.me", "m.me", "messenger.com", "instagram.com", "whatsapp.com", "wa.me",
