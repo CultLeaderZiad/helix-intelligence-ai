@@ -27,7 +27,12 @@ export function SignUpPage() {
   const { t } = useLanguage()
   const navigate = useNavigate()
   // The plan picked on the pricing page. The server checks it again; an unknown one is ignored.
-  const planId = useSearchParams()[0].get("plan") || ""
+  const signUpParams = useSearchParams()[0]
+  const planId = signUpParams.get("plan") || ""
+  // "Subscribe" on the pricing page: create the account without starting a trial, then open the
+  // access page with that plan highlighted so the next click is the payment.
+  const payFirst = signUpParams.get("pay") === "1" && Boolean(planId)
+  const afterSignUp = payFirst ? `/access?plan=${encodeURIComponent(planId)}` : APP_HOME
   const signInPath = planId ? `/sign-in?plan=${encodeURIComponent(planId)}` : "/sign-in"
 
   const [values, setValues] = useState({ name: "", email: "", password: "" })
@@ -48,7 +53,7 @@ export function SignUpPage() {
     return () => clearTimeout(timer)
   }, [submitting])
 
-  if (isAuthenticated) return <Navigate to={APP_HOME} replace />
+  if (isAuthenticated) return <Navigate to={afterSignUp} replace />
 
   /** @param {"name" | "email" | "password"} key @param {string} value */
   function update(key, value) {
@@ -63,9 +68,9 @@ export function SignUpPage() {
     setAuthError(null)
     setSubmitting(true)
     try {
-      await signInWithGoogle({ credential, plan_id: planId || undefined })
+      await signInWithGoogle({ credential, plan_id: payFirst ? undefined : planId || undefined })
       track("signup", { source: "google", medium: "oauth", campaign: "none" })
-      navigate(APP_HOME, { replace: true })
+      navigate(afterSignUp, { replace: true })
     } catch (err) {
       const kind = classifyAuthFailure(err)
       setAuthError({
@@ -124,7 +129,7 @@ export function SignUpPage() {
         utm_term: attribution.utm_term,
         utm_content: attribution.utm_content,
         referrer: attribution.referrer || attribution.ref,
-        plan_id: planId || undefined,
+        plan_id: payFirst ? undefined : planId || undefined,
       })
       const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i
       const cleanParam = (val, fallback) => {
@@ -137,7 +142,7 @@ export function SignUpPage() {
         campaign: cleanParam(attribution.utm_campaign, "none"),
       })
       clearAttribution()
-      navigate(APP_HOME, { replace: true })
+      navigate(afterSignUp, { replace: true })
     } catch (err) {
       const kind = classifyAuthFailure(err)
       // Sign-up never says whether an email is taken. When the follow-up

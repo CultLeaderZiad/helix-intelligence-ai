@@ -23,7 +23,7 @@ describe("W5 access, not purchase", () => {
     expect(screen.getByText(/Pick a plan below to subscribe, or ask an administrator for access/)).toBeTruthy()
     expect(screen.queryByText(/select a plan|free trial|checkout|\$\d/i)).toBeNull()
     expect(screen.getByText(/What happens next/)).toBeTruthy()
-    expect(screen.getByRole("link", { name: "support@cyreax.com" }).getAttribute("href")).toBe("mailto:support@cyreax.com")
+    expect(screen.getByRole("link", { name: "cultleaderzoz.dev@gmail.com" }).getAttribute("href")).toBe("mailto:cultleaderzoz.dev@gmail.com")
   })
   it("W8: lists each feature with the workspace's real on/off state", () => {
     state.status = "approved"

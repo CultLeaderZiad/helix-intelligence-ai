@@ -56,18 +56,24 @@ describe("plan cards show real plan data", () => {
     expect(featureLines(written, "en", enCopy)).toEqual(["Written by the admin"])
   })
 
-  it("signed out: the card offers the plan's trial and opens sign-up with that plan", () => {
+  it("signed out: Subscribe and the plan's free trial are two separate buttons", () => {
     list({ user: null })
-    expect(screen.getByText("7-day free trial · no card")).toBeTruthy()
-    const link = screen.getByRole("link", { name: "Start your 7-day free trial" })
-    expect(link.getAttribute("href")).toBe("/sign-up?plan=plan_pro_x")
+    expect(screen.getByRole("link", { name: "Subscribe" }).getAttribute("href")).toBe("/sign-up?plan=plan_pro_x&pay=1")
+    expect(screen.getByRole("link", { name: "Try free for 7 days" }).getAttribute("href")).toBe("/sign-up?plan=plan_pro_x")
     expect(screen.getByText("$49.99")).toBeTruthy()
   })
 
-  it("a plan without a trial does not promise one", () => {
+  it("a plan without a trial has no trial button and never a contact button", () => {
     list({ user: null, plans: [{ ...PLAN, trial_days: 0 }] })
-    expect(screen.queryByText(/free trial/i)).toBeNull()
-    expect(screen.getByRole("link", { name: "Get started" })).toBeTruthy()
+    expect(screen.queryByText(/free/i)).toBeNull()
+    expect(screen.queryByText(/contact/i)).toBeNull()
+    expect(screen.getByRole("link", { name: "Subscribe" })).toBeTruthy()
+  })
+
+  it("signed in without a payment page for the plan: a disabled button, not Contact us", () => {
+    list({ user: { id: "u1" }, plans: [{ ...PLAN, checkout: false }] })
+    expect(screen.queryByText(/contact/i)).toBeNull()
+    expect(screen.getByRole("button", { name: /Subscribe/ }).hasAttribute("disabled")).toBe(true)
   })
 
   it("signed in: Subscribe asks the server for the payment link", () => {
@@ -97,6 +103,26 @@ it("sign-up sends the plan picked on the pricing page", async () => {
   })
   expect(fixtures.signUp).toHaveBeenCalledTimes(1)
   expect(fixtures.signUp.mock.calls[0][0].plan_id).toBe("plan_pro_x")
+})
+
+it("Subscribe from the pricing page creates the account without a trial", async () => {
+  fixtures.signUp.mockClear()
+  fixtures.signUp.mockResolvedValue({})
+  render(
+    <MemoryRouter initialEntries={["/sign-up?plan=plan_pro_x&pay=1"]}>
+      <LanguageProvider><SignUpPage /></LanguageProvider>
+    </MemoryRouter>,
+  )
+  const copy = w5AuthDocs.en
+  fireEvent.change(screen.getByLabelText(copy.authFullName), { target: { value: "Owner" } })
+  fireEvent.change(screen.getByLabelText(copy.authEmail), { target: { value: "owner@example.test" } })
+  fireEvent.change(screen.getByLabelText(copy.authPassword), { target: { value: "secret123" } })
+  fireEvent.click(screen.getByRole("checkbox"))
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: copy.authCreateAccountButton }))
+  })
+  expect(fixtures.signUp).toHaveBeenCalledTimes(1)
+  expect(fixtures.signUp.mock.calls[0][0].plan_id).toBeUndefined()
 })
 
 describe("the payment provider is never named in the interface", () => {

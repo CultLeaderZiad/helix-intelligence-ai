@@ -1,14 +1,15 @@
 import { localized } from "@/i18n/pricing"
 import { PlanCard, formatPrice } from "./PlanCard"
-import { featureLines, limitLines } from "./planDetails"
+import { featureLines } from "./planDetails"
 
 /**
- * The listed plans as cards, shared by the public pricing page and the in-app
- * plans page. Every value comes from the plan row: price, trial length,
- * features and limits.
- * - Signed out: "Start your N-day free trial" opens sign-up with the chosen
- *   plan, so the new account gets that plan's features for the trial.
- * - Signed in: "Subscribe" opens the server-created payment page.
+ * The listed plans as short cards, shared by the public pricing page and the in-app
+ * plans page. Every value comes from the plan row: price, trial length and its
+ * own feature lines (kept short on purpose; exact limits live in the plan, not on the card).
+ * - Subscribe: signed in, the server-created payment page. Signed out, sign-up first, then
+ *   the plan is highlighted on the access page. No trial starts this way.
+ * - Free trial (only plans that have one): sign-up with the plan, which starts its trial.
+ * - There is no "contact us" button: a plan that cannot be bought yet shows a disabled Subscribe.
  */
 /** @param {{ plans: any[], copy: any, lang: string, user: any, checkout: any, highlightId?: string }} props */
 export function PlanCardList({ plans, copy: c, lang, user, checkout, highlightId }) {
@@ -16,36 +17,33 @@ export function PlanCardList({ plans, copy: c, lang, user, checkout, highlightId
     const p = plan.pricing || {}
     const priced = typeof plan.price_monthly === "number" && plan.price_monthly > 0
     const trialDays = Number(plan.trial_days) > 0 ? Number(plan.trial_days) : 0
-    const contact = p.cta === "contact"
-    const canSubscribe = Boolean(user) && plan.checkout && !contact
-    let cta
+    const id = encodeURIComponent(plan.id)
+    const signedIn = Boolean(user)
     let to
     let onSelect
-    if (contact || (user && !canSubscribe)) {
-      cta = c.contact
-      to = "/support"
-    } else if (canSubscribe) {
-      cta = checkout.busyId === plan.id ? c.openingCheckout : c.subscribe
+    let unavailable = false
+    if (signedIn) {
+      if (plan.checkout) onSelect = () => checkout.subscribe(plan.id)
+      else unavailable = true
       to = "/access"
-      onSelect = () => checkout.subscribe(plan.id)
     } else {
-      cta = trialDays ? c.startTrialDays(trialDays) : c.getStarted
-      to = `/sign-up?plan=${encodeURIComponent(plan.id)}`
+      to = `/sign-up?plan=${id}&pay=1`
     }
+    const secondary = !signedIn && trialDays ? { label: c.tryFree(trialDays), to: `/sign-up?plan=${id}` } : undefined
     return (
       <PlanCard
         key={plan.id}
-        badge={localized(p.badge, lang) || c.plan}
-        status={p.highlight ? c.popular : ""}
+        badge={localized(p.badge, lang)}
         name={plan.name}
-        price={priced ? formatPrice(plan.price_monthly) : c.custom}
+        price={priced ? formatPrice(plan.price_monthly) : ""}
         period={priced ? localized(p.period, lang) || c.perMonth : ""}
         tagline={localized(p.tagline, lang)}
-        trialNote={trialDays && !contact ? c.trialNote(trialDays) : undefined}
-        features={[...featureLines(plan, lang, c), ...limitLines(plan.limits, c.limitLabels)]}
-        cta={cta}
+        features={featureLines(plan, lang, c)}
+        cta={checkout.busyId === plan.id ? c.openingCheckout : unavailable ? c.checkoutSoon : c.subscribe}
         to={to}
         onSelect={onSelect}
+        unavailable={unavailable}
+        secondary={secondary}
         busy={checkout.busyId === plan.id}
         highlight={plan.id === highlightId || (!highlightId && !!p.highlight)}
       />

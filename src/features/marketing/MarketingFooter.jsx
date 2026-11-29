@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import { useLanguage } from "@/context/LanguageContext"
 import { useW8Copy } from "@/i18n/w8Product"
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/supportEmail"
+import { PoweredByCyreax } from "./PoweredByCyreax"
 
 /** @param {{ to: string, children: import("react").ReactNode }} props */
 function FooterLink({ to, children }) {
@@ -116,6 +117,7 @@ export function MarketingFooter() {
       <div className="border-t border-white/[0.08] bg-[#050608]/90">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-4 px-6 py-5 sm:flex-row sm:px-8 lg:px-12">
           <div className="font-mono text-xs uppercase tracking-wider text-text-faint">{c.footerCopyright}</div>
+          <PoweredByCyreax />
           <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-text-faint">
             <span className="h-2 w-2 rounded-[1px] bg-accent/80 shadow-[0_0_8px_rgba(215,255,79,0.5)]" aria-hidden="true" />
             <span>{c.footerStatus}</span>

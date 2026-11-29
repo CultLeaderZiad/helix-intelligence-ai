@@ -1,5 +1,5 @@
 /** Published support mailbox. Override with VITE_SUPPORT_EMAIL at build time. */
-export const DEFAULT_SUPPORT_EMAIL = "support@cyreax.com"
+export const DEFAULT_SUPPORT_EMAIL = "cultleaderzoz.dev@gmail.com"
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

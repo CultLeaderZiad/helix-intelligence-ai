@@ -21,8 +21,8 @@ export function formatPrice(value) {
  *   onSelect?: () => void, busy?: boolean, highlight?: boolean,
  * }} props
  */
-export function PlanCard({ badge, status, statusColor = "#d4ff00", name, price, period, tagline, trialNote, features, cta, to, onSelect, busy = false, highlight }) {
-  const ctaClass = `mt-auto inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:opacity-60 ${
+export function PlanCard({ badge, status, statusColor = "#d4ff00", name, price, period, tagline, trialNote, features, cta, to, onSelect, busy = false, highlight, secondary, unavailable = false }) {
+  const ctaClass = `inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:opacity-60 ${
     highlight ? "bg-accent text-black hover:brightness-110" : "border border-white/15 bg-white/10 text-white hover:bg-white/15"
   }`
   return (
@@ -38,7 +38,7 @@ export function PlanCard({ badge, status, statusColor = "#d4ff00", name, price, 
     >
       <div className="flex h-full min-h-[480px] flex-col gap-4 text-start">
         <div className="reflective-card__header">
-          <span className="reflective-card__badge">{badge}</span>
+          {badge ? <span className="reflective-card__badge">{badge}</span> : <span />}
           {status ? (
             <span className="reflective-card__status">
               <span className="reflective-card__dot" style={{ background: statusColor }} />
@@ -68,15 +68,24 @@ export function PlanCard({ badge, status, statusColor = "#d4ff00", name, price, 
           ))}
         </ul>
 
-        {onSelect ? (
-          <button type="button" onClick={onSelect} disabled={busy} aria-busy={busy} className={ctaClass}>
-            {cta}
-          </button>
-        ) : (
-          <Link to={to} className={ctaClass}>
-            {cta}
-          </Link>
-        )}
+        <div className="mt-auto flex flex-col gap-2">
+          {unavailable ? (
+            <button type="button" disabled className={`${ctaClass} mt-0`}>{cta}</button>
+          ) : onSelect ? (
+            <button type="button" onClick={onSelect} disabled={busy} aria-busy={busy} className={`${ctaClass} mt-0`}>
+              {cta}
+            </button>
+          ) : (
+            <Link to={to} className={`${ctaClass} mt-0`}>
+              {cta}
+            </Link>
+          )}
+          {secondary ? (
+            <Link to={secondary.to} className="inline-flex w-full items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+              {secondary.label}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </ReflectiveCard>
   )

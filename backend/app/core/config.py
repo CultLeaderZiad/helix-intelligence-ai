@@ -9,7 +9,7 @@ from .origins import is_loopback_host, validate_database_target, validate_http_t
 
 # Public support mailbox. The only address transactional mail uses for Reply-To
 # and the only address the API prints in an email footer.
-DEFAULT_SUPPORT_EMAIL = "support@cyreax.com"
+DEFAULT_SUPPORT_EMAIL = "cultleaderzoz.dev@gmail.com"
 
 
 def _dotenv_files_for_environment(environment: str | None):
