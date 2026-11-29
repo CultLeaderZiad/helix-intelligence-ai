@@ -60,6 +60,11 @@ const discoverService = {
     return request("/discovery/stored-results", { params: { query, max_age_days: maxAgeDays, page: 1, page_size } })
   },
 
+  /** Who this company is and whether its own site is ready to be found. Public files only; cached a week. */
+  companyCheck(q) {
+    return request("/discovery/company-check", { params: { q } })
+  },
+
   /** Recent searches recorded on the server (each row carries its query). */
   listRecentJobs({ page_size = 15 } = {}) {
     return request("/discovery/jobs", { params: { page: 1, page_size } })

@@ -20,6 +20,7 @@ import { OnboardingWizardModal } from "@/components/OnboardingWizardModal"
 import { SupportFeedbackModal } from "@/components/SupportFeedbackModal"
 import { EntityDossierCard } from "@/features/discover/EntityDossierCard"
 import { SavedDraftsModal } from "@/components/SavedDraftsModal"
+import { CompanyCheckPanel } from "@/features/discover/CompanyCheckPanel"
 import w5Discover from "@/i18n/w5Discover"
 import { useW8Copy } from "@/i18n/w8Product"
 import { useW9Copy } from "@/i18n/w9Product"
@@ -448,6 +449,13 @@ export function DiscoverPage() {
           filterCount={activeFilterCount}
           hiddenUnknown={displayResults?.hidden_unknown_run_length ?? null}
           selectedId={selectedId}
+        />
+      ) : null}
+
+      {(phase === PHASE.READY || (phase === PHASE.IDLE && displayResults)) && displayResults ? (
+        <CompanyCheckPanel
+          query={query || latestSearch?.query || ""}
+          adCount={Number.isFinite(displayResults?.total) ? displayResults.total : (items?.length ?? null)}
         />
       ) : null}
 

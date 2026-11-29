@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Query, Request
 from app.core import markdown
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.discover import SearchParams, Job
@@ -185,3 +185,32 @@ async def delete_search_draft(
     current_user: User = Depends(get_current_user),
 ):
     return await search_draft_service.delete_draft(db, current_user, draft_id)
+
+
+@router.get("/company-check")
+async def company_check(q: str = Query(..., min_length=2, max_length=300), db: AsyncSession = Depends(get_db),
+                        current_user: User = Depends(get_current_user)):
+    """Who is this company and is its own site ready to be found (SEO and AI readiness). Public files only; cached a week."""
+    from app.core.tenancy import get_user_org_ids
+    from app.services import advertiser_service, company_check as service
+    from app.services.billing_service import is_platform_admin
+    from app.services.creative_fingerprint import normalize_domain
+    from sqlalchemy import func, select
+    from app.models.creative import Creative
+    from app.models.scrape_job import ScrapeJob
+
+    scope = await get_user_org_ids(db, current_user)
+    # The site this query's own ads (found in this workspace) most often point to, used when the user typed a name.
+    hint = None
+    if service.classify(q)["kind"] != "website":
+        stmt = (select(Creative.landing_domain, func.count()).join(ScrapeJob, ScrapeJob.id == Creative.job_id)
+                .where(ScrapeJob.query == q.strip(), Creative.landing_domain.is_not(None)).group_by(Creative.landing_domain)
+                .order_by(func.count().desc()).limit(8))
+        if scope is not None:
+            stmt = stmt.where(ScrapeJob.org_id.in_(scope or [""]))
+        for domain, _count in (await db.execute(stmt)).all():
+            candidate = normalize_domain(domain)
+            if candidate and not service.is_platform_domain(candidate):
+                hint = candidate
+                break
+    return await service.check(q, domain_hint=hint, user_id=current_user.id, unlimited=is_platform_admin(current_user))
