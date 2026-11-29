@@ -81,3 +81,11 @@ def test_messaging_and_store_links_are_not_a_company_site():
     for d in ("api.whatsapp.com", "wa.me", "m.facebook.com", "linktr.ee", "play.google.com"):
         assert cc.is_platform_domain(d), d
     assert not cc.is_platform_domain("odoo.stream.sa") and not cc.is_platform_domain("acme.com")
+
+
+def test_a_site_hint_must_carry_the_company_name_and_never_follows_an_account_link():
+    assert cc.pick_site_hint("name", "odoo", ["api.whatsapp.com", "fikra3.odoo.com"]) == "fikra3.odoo.com"
+    assert cc.pick_site_hint("name", "acme shoes", ["acmeshoes.com"]) == "acmeshoes.com"
+    assert cc.pick_site_hint("name", "treg", ["ainowhow.beehiiv.com", "amazon.com"]) is None  # unrelated ads' sites
+    assert cc.pick_site_hint("profile", "treg_ai", ["treg.to"]) is None
+    assert cc.pick_site_hint("name", "ab", ["abc.com"]) is None

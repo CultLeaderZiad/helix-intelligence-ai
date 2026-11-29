@@ -25,3 +25,10 @@ def test_an_ad_that_names_the_brand_is_a_match():
     assert loosely_related(ad(brand_name="Stream Odoo ستريم أودو"), "odoo")
     assert loosely_related(ad(body="Switch to treg for follower analysis"), "https://x.com/treg_ai")
     assert loosely_related(ad(landing_domain="fikra3.odoo.com"), "odoo")
+
+
+def test_only_whole_words_count():
+    assert not loosely_related(ad(body="Kepner-Tregoe and the Pre-Mortem"), "https://x.com/treg_ai")
+    assert not loosely_related(ad(headline="HANNA F1 - Lideri i Tregut!"), "https://x.com/treg_ai")
+    assert loosely_related(ad(body="Treg ek claudeai skill hai"), "https://x.com/treg_ai")
+    assert loosely_related(ad(landing_domain="treg.to"), "https://x.com/treg_ai")

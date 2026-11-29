@@ -202,15 +202,12 @@ async def company_check(q: str = Query(..., min_length=2, max_length=300), db: A
     scope = await get_user_org_ids(db, current_user)
     # The site this query's own ads (found in this workspace) most often point to, used when the user typed a name.
     hint = None
-    if service.classify(q)["kind"] != "website":
+    info = service.classify(q)
+    if info["kind"] == "name":
         stmt = (select(Creative.landing_domain, func.count()).join(ScrapeJob, ScrapeJob.id == Creative.job_id)
                 .where(ScrapeJob.query == q.strip(), Creative.landing_domain.is_not(None)).group_by(Creative.landing_domain)
                 .order_by(func.count().desc()).limit(8))
         if scope is not None:
             stmt = stmt.where(ScrapeJob.org_id.in_(scope or [""]))
-        for domain, _count in (await db.execute(stmt)).all():
-            candidate = normalize_domain(domain)
-            if candidate and not service.is_platform_domain(candidate):
-                hint = candidate
-                break
+        hint = service.pick_site_hint("name", info["name"], [normalize_domain(d) for d, _n in (await db.execute(stmt)).all()])
     return await service.check(q, domain_hint=hint, user_id=current_user.id, unlimited=is_platform_admin(current_user))

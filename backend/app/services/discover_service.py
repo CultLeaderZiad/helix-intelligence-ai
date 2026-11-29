@@ -82,7 +82,8 @@ def loosely_related(creative, query: str) -> bool:
     if not tokens:
         return False
     corpus = " ".join(str(getattr(creative, f, "") or "") for f in ("brand_name", "headline", "body", "landing_domain")).lower()
-    return any(t in corpus for t in tokens)
+    # Whole words only: "treg" must not match "Kepner-Tregoe" or the Albanian "tregut".
+    return any(re.search(r"(?<![^\W_])" + re.escape(t) + r"(?![^\W_])", corpus) for t in tokens)
 
 
 def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] = None) -> bool:

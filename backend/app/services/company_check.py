@@ -183,6 +183,21 @@ def is_platform_domain(domain: str) -> bool:
     return any(d == p or d.endswith("." + p) for p in _PLATFORM_DOMAINS)
 
 
+def pick_site_hint(kind: str, name: Optional[str], domains: List[str]) -> Optional[str]:
+    """The company site to check when the user typed only a name: an ad landing domain whose own name contains it.
+
+    Never for an account link, and never a domain that merely appeared in unrelated ads, so another company's
+    site is not shown as this one's."""
+    token = re.sub(r"[^a-z0-9]", "", (name or "").lower())
+    if kind != "name" or len(token) < 3:
+        return None
+    for domain in domains:
+        d = (domain or "").lower()
+        if d and not is_platform_domain(d) and token in re.sub(r"[^a-z0-9]", "", d):
+            return d
+    return None
+
+
 def classify(query: str) -> Dict[str, Optional[str]]:
     """What the user typed: a website, a profile link or handle, or a plain name."""
     from app.services.scraping.metapi_provider import domain_term, social_term
