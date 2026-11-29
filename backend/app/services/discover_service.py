@@ -63,6 +63,26 @@ def group_by_concept(records: list) -> tuple:
 
 
 LOOSE_MATCH_MAX = 30
+_STOP_TOKENS = {"https", "http", "www", "com", "net", "org", "facebook", "instagram", "twitter", "tiktok", "youtube", "linkedin"}
+
+
+def _query_tokens(query: str) -> list:
+    from app.services.scraping.metapi_provider import social_term
+
+    base = (social_term(query) or query or "").lower()
+    return [t for t in re.findall(r"[^\W_]+", base) if len(t) >= 4 and t not in _STOP_TOKENS]
+
+
+def loosely_related(creative, query: str) -> bool:
+    """True when the ad itself mentions a real word of the query (its page name, copy or landing site).
+
+    Used for the "show keyword matches" fallback so unrelated ads that a wide search returned are never
+    presented as results for a brand ("treg_ai" must not show a drama app)."""
+    tokens = _query_tokens(query)
+    if not tokens:
+        return False
+    corpus = " ".join(str(getattr(creative, f, "") or "") for f in ("brand_name", "headline", "body", "landing_domain")).lower()
+    return any(t in corpus for t in tokens)
 
 
 def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] = None) -> bool:
@@ -1141,8 +1161,8 @@ async def _run_discovery_pipeline(
                     and not (entity_profile and entity_profile.get("entity_type") == "creator_streamer")):
                 # The strict filter would leave nothing. These are still real ads that mention the
                 # words searched for, so show them and say so, instead of an empty page.
-                relevant_records = list(normalized_records)[:LOOSE_MATCH_MAX]
-                loose_match = True
+                relevant_records = [(c, s) for c, s in normalized_records if loosely_related(c, query)][:LOOSE_MATCH_MAX]
+                loose_match = bool(relevant_records)
             rejected_irrelevant = len(normalized_records) - len(relevant_records)
             # Strictly save genuine relevant records — never force noise back into the user view
             final_records = relevant_records
