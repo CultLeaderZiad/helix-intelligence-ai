@@ -96,6 +96,7 @@ async def complete_chat(
     max_retries: Optional[int] = None,
     backoff_s: float = 0.25,
     max_output_bytes: int = 65536,
+    payload_extras=None,
 ) -> ChatResult:
     """OpenAI-compatible chat call with a hard deadline and bounded retries."""
     from app.services.safe_fetch import UnsafeFetch, safe_request_async
@@ -132,6 +133,8 @@ async def complete_chat(
             }
             if response_format is not None:
                 payload["response_format"] = response_format
+            if payload_extras:
+                payload.update(payload_extras(chosen) or {})
             started = time.monotonic()
             try:
                 response = await safe_request_async(

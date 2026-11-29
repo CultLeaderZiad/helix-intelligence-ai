@@ -49,7 +49,7 @@ class GeminiProvider(AIProvider):
                     "maxOutputTokens": token_cap,
                 },
             },
-            timeout=float(getattr(_settings, "AI_CALL_TIMEOUT_S", 20) or 20),
+            timeout=max(30.0, float(getattr(_settings, "AI_CALL_TIMEOUT_S", 20) or 20)),  # a flash model can think for 20 s+
             allowed_hosts={"generativelanguage.googleapis.com"},
         )
         if response.status_code != 200:
