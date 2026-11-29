@@ -187,7 +187,8 @@ async def requeue_expired_leases() -> int:
     """Return expired leases to the queue, or dead-letter them at the attempt cap."""
     now = _now()
     moved = 0
-    async with async_session_maker() as db:
+    # The maintenance policies on work_items belong to the worker role; the API role is refused by RLS.
+    async with worker_session_maker() as db:
         await apply_maintenance_context(db, "work-lease-reaper")
         rows = (
             await db.execute(
