@@ -168,6 +168,11 @@ export function AgentPage() {
 
   const refreshLimits = () => agentService.limits().then(setLimits).catch(() => setLimits(null))
   useEffect(() => { refreshLimits() }, [])
+  // Opened from a monitor dashboard: start with that monitor attached, so the answer is about this competitor.
+  useEffect(() => {
+    const monitorId = params.get("monitor")
+    if (monitorId) setReferences([{ type: "monitor", id: monitorId, label: params.get("name") || "Monitor" }])
+  }, [])
   useEffect(() => () => {
     window.clearTimeout(mentionTimer.current)
     abortRef.current?.abort()

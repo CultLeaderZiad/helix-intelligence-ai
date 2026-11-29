@@ -164,6 +164,43 @@ async def delete_monitor(
     return await monitor_service.delete_monitor(db, monitor_id, await _org_id(db, current_user))
 
 
+async def _can_ask(db: AsyncSession, user: User) -> bool:
+    """True when the caller's plan includes Ask Helix (the strategy note is an Ask Helix feature)."""
+    from app.services.billing_service import assert_can_spend
+
+    try:
+        await assert_can_spend(db, user, required_credits=0.0, feature_name="ask_helix", lock_row=False)
+        return True
+    except HTTPException:
+        return False
+
+
+@router.get("/{monitor_id}/dashboard", dependencies=_monitor_access)
+async def monitor_dashboard(
+    monitor_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """State, explicit 0-100 score with its parts, this week against last, weekly trend and the saved strategy note."""
+    from app.services import monitor_dashboard as dashboard
+
+    return await dashboard.build(db, await _org_id(db, current_user), monitor_id, await _can_ask(db, current_user))
+
+
+@router.post("/{monitor_id}/strategy", dependencies=_monitor_access + [Depends(require_feature("ask_helix")),
+                                                                         Depends(account_rate_limit("account-monitor", "ACCOUNT_MONITOR_LIMIT", "ACCOUNT_MONITOR_WINDOW_S"))])
+async def monitor_strategy(
+    monitor_id: str,
+    lang: str = Query("en", pattern="^(en|ar)$"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """How to compete with this competitor, written from the dashboard facts, recent searches and the knowledge base."""
+    from app.services import monitor_dashboard as dashboard
+
+    return await dashboard.generate_strategy(db, current_user, await _org_id(db, current_user), monitor_id, lang)
+
+
 @router.post("/{monitor_id}/run", dependencies=_monitor_spend)
 async def run_monitor_now(
     monitor_id: str,

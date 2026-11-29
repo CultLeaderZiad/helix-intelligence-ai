@@ -63,6 +63,7 @@ function FeaturePage({ feature, children }) {
 }
 
 const MonitorsPage = safeLazy(() => import("@/pages/MonitorsPage").then(m => ({ default: m.MonitorsPage })))
+const MonitorDashboardPage = safeLazy(() => import("@/pages/MonitorDashboardPage").then(m => ({ default: m.MonitorDashboardPage })))
 const AdvertiserPage = safeLazy(() => import("@/pages/AdvertiserPage").then(m => ({ default: m.AdvertiserPage })))
 const AgentPage = safeLazy(() => import("@/pages/AgentPage").then(m => ({ default: m.AgentPage })))
 const SwipeFilesPage = safeLazy(() => import("@/pages/SwipeFilesPage").then(m => ({ default: m.SwipeFilesPage })))
@@ -233,6 +234,7 @@ export default function App() {
                     <Route element={<AuthenticatedShell />}>
                       <Route path="/discover" element={<DiscoverPage />} />
                       <Route path="/monitors" element={<FeaturePage feature="monitors"><MonitorsPage /></FeaturePage>} />
+                      <Route path="/monitors/:id" element={<FeaturePage feature="monitors"><MonitorDashboardPage /></FeaturePage>} />
                       <Route path="/advertisers/:brandId" element={<FeaturePage feature="discover"><AdvertiserPage /></FeaturePage>} />
                       <Route path="/agent" element={<FeaturePage feature="ask_helix"><AgentPage /></FeaturePage>} />
                       <Route path="/swipe-files" element={<FeaturePage feature="swipe_files"><SwipeFilesPage /></FeaturePage>} />

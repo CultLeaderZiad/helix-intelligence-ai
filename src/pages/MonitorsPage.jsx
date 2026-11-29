@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   Eye,
   Pause,
@@ -169,7 +169,7 @@ function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium text-text">{monitor.name}</span>
+        <Link to={`/monitors/${monitor.id}`} className="text-[13px] font-medium text-text underline-offset-2 hover:underline" title="Open the competitor dashboard">{monitor.name}</Link>
         <Tag className="" tone={paused ? "default" : "accent"}>{paused ? "Paused" : monitor.cadence.replace("_", " ")}</Tag>
         {monitor.notify_email ? <Tag className="" tone="info">Email</Tag> : null}
         <span className="ml-auto font-mono text-[11px] text-text-faint">

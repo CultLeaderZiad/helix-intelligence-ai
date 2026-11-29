@@ -917,8 +917,9 @@ async def _send_digest_if_due(monitor_id: str) -> None:
         row = (await db.execute(select(Monitor.org_id, Monitor.user_id).where(Monitor.id == monitor_id))).first()
     if row is None:
         return
-    from app.services.monitor_digest_service import maybe_send_digest
+    from app.services.monitor_digest_service import maybe_send_digest, maybe_send_weekly
     await maybe_send_digest(row.org_id, row.user_id)
+    await maybe_send_weekly(row.org_id, row.user_id)
 
 
 # ---------------------------------------------------------------------------

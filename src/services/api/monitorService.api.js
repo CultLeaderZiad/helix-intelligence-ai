@@ -35,6 +35,16 @@ const monitorService = {
     })
   },
 
+  /** Competitor dashboard: state, explicit score with its parts, week over week, trend, saved strategy note. */
+  getDashboard(monitorId) {
+    return request(`/monitors/${encodeURIComponent(monitorId)}/dashboard`)
+  },
+
+  /** Writes (or returns the saved) "how to compete" note. Needs Ask Helix on the plan. */
+  writeStrategy(monitorId, lang = "en") {
+    return request(`/monitors/${encodeURIComponent(monitorId)}/strategy`, { method: "POST", params: { lang }, timeoutMs: 90000 })
+  },
+
   runNow(monitorId) {
     return request(`/monitors/${monitorId}/run`, {
       method: "POST",

@@ -129,3 +129,47 @@ async def maybe_send_digest(org_id: str, user_id: str, *, now: Optional[datetime
     except Exception as exc:
         logger.error("Monitor digest for user %s failed: %s", user_id, exc)
         return None
+
+
+WEEKLY_TYPE = "monitor_weekly"
+WEEKLY_INTERVAL = datetime.timedelta(days=7) - datetime.timedelta(hours=1)
+
+
+def weekly_line(name: str, sc: dict, wow: dict) -> str:
+    """One monitor's weekly sentence: its score and this week against last week. Pure function."""
+    new, stopped = wow["launches"], wow["stopped"]
+    return (f"{name}: {sc['total']}/100 ({sc['band']}); new ads {new['this_week']} vs {new['last_week']} last week; "
+            f"stopped {stopped['this_week']} vs {stopped['last_week']} last week")
+
+
+async def maybe_send_weekly(org_id: str, user_id: str, *, now: Optional[datetime.datetime] = None) -> Optional[dict]:
+    """Once a week, one in-app summary of every monitor's score and week-over-week change. Never raises."""
+    now = now or _now()
+    try:
+        from app.services import competitor_score as cs
+        from app.services import monitor_dashboard as md
+
+        async with async_session_maker() as db:
+            last = _aware((await db.execute(
+                select(Notification.created_at)
+                .where(Notification.user_id == user_id, Notification.org_id == org_id, Notification.type == WEEKLY_TYPE)
+                .order_by(Notification.created_at.desc()).limit(1))).scalar_one_or_none())
+            if last is not None and now - last < WEEKLY_INTERVAL:
+                return None
+            monitors = (await db.execute(select(Monitor).where(Monitor.org_id == org_id, Monitor.user_id == user_id))).scalars().all()
+            lines = []
+            for m in monitors:
+                _m, creatives, events = await md._load(db, org_id, m.id)
+                if not creatives:
+                    continue
+                snap = cs.snapshot(creatives, events, m.baseline_at, now)
+                lines.append(weekly_line(m.name, cs.score(snap), cs.week_over_week(snap)))
+            if not lines:
+                return None
+            title = f"Weekly competitor update: {len(lines)} monitor{'s' if len(lines) != 1 else ''}"
+            await create_notification(db, user_id=user_id, org_id=org_id, type=WEEKLY_TYPE, title=title,
+                                      message="; ".join(lines)[:1000], link="/monitors")
+        return {"monitors": len(lines)}
+    except Exception as exc:  # noqa: BLE001 - a summary must never break a monitor run
+        logger.warning("weekly monitor summary failed: %s", type(exc).__name__)
+        return None
