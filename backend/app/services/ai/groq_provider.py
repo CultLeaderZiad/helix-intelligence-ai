@@ -3,9 +3,9 @@ from typing import List
 from app.services.ai.base import AIProvider
 from app.core.config import settings
 
-# What an ordinary Groq account can use (the Llama models are listed as enterprise-only and answer 404 there).
-# Tried in this order after the configured GROQ_MODEL.
-DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"]
+# What this account can call, from Groq's own /models list on 2026-11-29 (the Llama models are not on it and
+# answer 404). Tried in this order after the configured GROQ_MODEL; each answered in under a second.
+DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 
 
 def _extras(model: str) -> dict:

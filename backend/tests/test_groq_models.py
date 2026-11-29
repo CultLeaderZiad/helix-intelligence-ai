@@ -14,7 +14,7 @@ class Resp:
 
 
 def test_gpt_oss_is_tried_first_and_llama_is_a_last_resort():
-    assert gp.DEFAULT_MODELS[0] == "openai/gpt-oss-120b" and gp.DEFAULT_MODELS[-1] == "llama-3.3-70b-versatile"
+    assert gp.DEFAULT_MODELS[0] == "openai/gpt-oss-120b" and "llama" not in " ".join(gp.DEFAULT_MODELS)
     assert gp._extras("openai/gpt-oss-120b") == {"reasoning_effort": "low"} and gp._extras("llama-3.3-70b-versatile") == {}
 
 
