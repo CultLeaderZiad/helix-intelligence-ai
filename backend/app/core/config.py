@@ -343,7 +343,7 @@ class Settings(BaseSettings):
             "ARCHIVE_MEDIA_HOST_SUFFIXES", "fbcdn.net,fbsbx.com,cdninstagram.com,facebook.com"
         ).split(",") if h.strip()
     )
-    AI_MAX_OUTPUT_TOKENS: int = int(os.getenv("AI_MAX_OUTPUT_TOKENS", "1024"))
+    AI_MAX_OUTPUT_TOKENS: int = int(os.getenv("AI_MAX_OUTPUT_TOKENS", "2048"))
     AI_CALL_TIMEOUT_S: float = float(os.getenv("AI_CALL_TIMEOUT_S", "20"))
     AI_CALL_DEADLINE_S: float = float(os.getenv("AI_CALL_DEADLINE_S", "45"))
     AI_MAX_RETRIES: int = int(os.getenv("AI_MAX_RETRIES", "2"))

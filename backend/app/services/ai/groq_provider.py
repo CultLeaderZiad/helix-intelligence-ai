@@ -10,6 +10,9 @@ class GroqProvider(AIProvider):
         self.model = getattr(settings, "GROQ_MODEL", None) or "llama-3.3-70b-versatile"
         
     async def _call_api(self, messages: List[dict]) -> str:
+        from app.services.ai.call_policy import clean_key
+
+        self.api_key = clean_key(self.api_key)
         if not self.api_key:
             raise Exception("Missing required integration key: GROQ_API_KEY")
         from app.services.ai.call_policy import complete_chat, remember

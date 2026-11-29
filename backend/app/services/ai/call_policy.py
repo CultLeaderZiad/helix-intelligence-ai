@@ -73,6 +73,12 @@ def usage_metadata(result: Optional[ChatResult], *, prompt_version: str = "") ->
     }
 
 
+def clean_key(value) -> str:
+    """An API key as the provider expects it. A value pasted into a hosting dashboard with its quotes
+    (GROQ_API_KEY="gsk_...") or a trailing newline would otherwise be rejected as an invalid key."""
+    return str(value or "").strip().strip("\"'").strip()
+
+
 async def complete_chat(
     *,
     provider_name: str,
@@ -94,6 +100,7 @@ async def complete_chat(
     """OpenAI-compatible chat call with a hard deadline and bounded retries."""
     from app.services.safe_fetch import UnsafeFetch, safe_request_async
 
+    api_key = clean_key(api_key)
     if not api_key:
         raise RuntimeError(f"Missing required integration key for {provider_name}")
 
