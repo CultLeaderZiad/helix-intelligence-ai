@@ -16,8 +16,32 @@ _PAGE_ID = re.compile(r"^\d{5,20}$")
 _NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global")
 
 
+_SOCIAL_HOSTS = ("facebook.com", "fb.com", "fb.me", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
+                 "x.com", "twitter.com", "linkedin.com", "snapchat.com", "pinterest.com", "threads.net")
+# First path words that are not an account name.
+_NOT_A_HANDLE = {"ads", "watch", "pages", "profile.php", "groups", "events", "people", "public", "p", "reel", "reels",
+                 "share", "sharer", "hashtag", "explore", "in", "company", "channel", "user", "c", "tr", "login", "home", "about"}
+
+
+def _social_parts(query: str):
+    """(host, path segments, query params) of a social-network link, or None for anything else."""
+    text = (query or "").strip()
+    if not text or " " in text:
+        return None
+    try:
+        parts = urlsplit(text if "://" in text else "https://" + text)
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    host = host[2:] if host.startswith("m.") else host
+    if not any(host == h or host.endswith("." + h) for h in _SOCIAL_HOSTS):
+        return None
+    return host, [s for s in parts.path.split("/") if s], parse_qs(parts.query)
+
+
 def page_id_from_query(query: str) -> Optional[str]:
-    """A Facebook page id, or the view_all_page_id of an Ad Library link."""
+    """A Facebook page id, the view_all_page_id of an Ad Library link, or the id inside a Facebook page link."""
     text = (query or "").strip()
     if _PAGE_ID.match(text):
         return text
@@ -29,12 +53,42 @@ def page_id_from_query(query: str) -> Optional[str]:
             return None
         value = (values[0] if values else "").strip()
         return value if _PAGE_ID.match(value) else None
+    social = _social_parts(text)
+    if social and social[0].endswith(("facebook.com", "fb.com")):
+        _, segments, params = social
+        if segments[:1] == ["profile.php"]:  # facebook.com/profile.php?id=123
+            value = (params.get("id") or [""])[0].strip()
+            return value if _PAGE_ID.match(value) else None
+        if segments[:1] == ["pages"] and segments and _PAGE_ID.match(segments[-1]):  # /pages/Name/123
+            return segments[-1]
+    return None
+
+
+def social_term(query: str) -> Optional[str]:
+    """The brand a social-network link points at, or the keyword of an Ad Library search link.
+
+    'facebook.com/nike' -> 'nike', 'instagram.com/@nike/' -> 'nike', an Ad Library link with q=nike -> 'nike'.
+    None when the text is not such a link."""
+    social = _social_parts(query)
+    if not social:
+        return None
+    host, segments, params = social
+    if segments[:1] == ["ads"]:
+        keyword = " ".join(((params.get("q") or [""])[0]).split())
+        return keyword.lower() or None
+    if segments[:1] in (["company"], ["in"], ["c"], ["channel"], ["user"]) and len(segments) > 1:
+        return segments[1].lstrip("@").lower()
+    if segments and segments[0].lower() not in _NOT_A_HANDLE:
+        return segments[0].lstrip("@").lower()
     return None
 
 
 def brand_term(query: str) -> str:
-    """'Acme', 'acme.example', 'https://www.acme.example/x' -> 'acme'."""
-    text = (query or "").strip().lower()
+    """'Acme', 'acme.example', 'https://www.acme.example/x', 'facebook.com/acme', '@acme' -> 'acme'."""
+    handle = social_term(query)
+    if handle:
+        return handle
+    text = (query or "").strip().lower().lstrip("@")
     if "://" in text:
         text = text.split("://", 1)[1].split("/", 1)[0]
     if text.startswith("www."):
@@ -46,6 +100,8 @@ def brand_term(query: str) -> str:
 
 def domain_term(query: str) -> Optional[str]:
     """'https://www.acme.example/x' -> 'acme.example'; None when the query is not a web address."""
+    if _social_parts(query):
+        return None  # a profile link is searched by its account name, never as "facebook.com"
     text = (query or "").strip().lower()
     if "://" in text:
         text = text.split("://", 1)[1]

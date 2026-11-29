@@ -190,3 +190,38 @@ async def test_an_explicit_status_choice_is_kept_in_the_looser_pass(monkeypatch)
     posted = _fake_metapi(monkeypatch, lambda payload: [])
     await _provider().search("zzzz", max_records=15, filters={"active_status": "active"})
     assert posted[1]["active_status"] == "active"
+
+
+def test_social_links_are_searched_by_account_name_not_by_the_network():
+    for text, expected in [
+        ("https://www.facebook.com/nike", "nike"), ("facebook.com/nike/", "nike"), ("https://m.facebook.com/Nike?ref=x", "nike"),
+        ("https://www.instagram.com/@nike/", "nike"), ("https://www.tiktok.com/@nike", "nike"),
+        ("https://www.linkedin.com/company/nike", "nike"), ("@nike", "nike"),
+        ("https://www.facebook.com/ads/library/?active_status=all&q=gym%20shoes&country=ALL", "gym shoes"),
+    ]:
+        assert mp.brand_term(text) == expected, text
+    assert mp.domain_term("https://www.facebook.com/nike") is None
+    assert mp.social_term("https://www.whop.com/") is None and mp.social_term("nike") is None
+
+
+def test_facebook_page_links_with_an_id_go_straight_to_the_advertiser():
+    assert mp.page_id_from_query("https://www.facebook.com/profile.php?id=1234") is None  # too short to be a page id
+    assert mp.page_id_from_query("https://www.facebook.com/profile.php?id=100064367211999") == "100064367211999"
+    assert mp.page_id_from_query("https://www.facebook.com/pages/Nike/15087023444") == "15087023444"
+    assert mp.page_id_from_query("https://www.facebook.com/nike") is None
+
+
+@pytest.mark.asyncio
+async def test_a_profile_link_searches_its_account_name(monkeypatch):
+    posted = _fake_metapi(monkeypatch, lambda payload: [_ad("111111", "Nike Shoes PH")])
+    await _provider().search("https://www.facebook.com/nike", max_records=15)
+    assert posted[0]["q"] == "nike"
+
+
+@pytest.mark.asyncio
+async def test_any_kind_of_text_reaches_the_provider_and_gets_a_wider_pass_when_empty(monkeypatch):
+    for text in ["عطور رجالي", "best running shoes for flat feet", "Acme & Sons Ltd.", "acme.co.uk/shop", "zzzzqqqq"]:
+        posted = _fake_metapi(monkeypatch, lambda payload: [])
+        ads = await _provider().search(text, max_records=15)
+        assert ads == [] and len(posted) == 2, text  # exact phrase, then the wider pass; never an exception
+        assert posted[0]["q"] and posted[1]["q"], text

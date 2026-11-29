@@ -66,7 +66,10 @@ LOOSE_MATCH_MAX = 30
 
 
 def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] = None) -> bool:
-    clean_q = (query or "").lower().strip()
+    from app.services.scraping.metapi_provider import social_term
+
+    # A profile link means its account name; otherwise "facebook.com" would match every ad that links to Facebook.
+    clean_q = (social_term(query) or query or "").lower().strip()
     if not clean_q or len(clean_q) < 3:
         return True
 
