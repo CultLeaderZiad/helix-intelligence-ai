@@ -304,11 +304,18 @@ async def _model_call(messages: List[dict]) -> Tuple[str, str]:
     return text, provider.model
 
 
-def _ai_failed() -> HTTPException:
-    return HTTPException(status_code=502, detail={
-        "code": "ai_unavailable",
-        "message": "The assistant could not answer right now. Nothing was counted; try again later.",
-    })
+def _ai_failed(exc: Optional[BaseException] = None, user: Optional[User] = None) -> HTTPException:
+    """The 502 customers see. The real cause goes to the log, and to a platform admin in the message
+    (provider status text only, never a key), so a missing or rejected AI key is found in one look."""
+    message = "The assistant could not answer right now. Nothing was counted; try again later."
+    if exc is not None:
+        reason = (str(exc) or type(exc).__name__)[:400]
+        logger.warning("ai call failed: %s", reason)
+        from app.services.billing_service import is_platform_admin
+
+        if user is not None and is_platform_admin(user):
+            message += f" [admin only: {reason}]"
+    return HTTPException(status_code=502, detail={"code": "ai_unavailable", "message": message})
 
 
 async def ask(db: AsyncSession, user: User, org_id: str, scope: Optional[list], question: str,
@@ -357,8 +364,7 @@ async def ask(db: AsyncSession, user: User, org_id: str, scope: Optional[list], 
     except HTTPException:
         raise
     except (Exception, asyncio.TimeoutError) as exc:
-        logger.warning("agent failed: %s", type(exc).__name__)
-        raise _ai_failed()
+        raise _ai_failed(exc, user)
 
     citations = []
     for c in step["citations"]:
@@ -443,8 +449,7 @@ async def generate_variants(db: AsyncSession, user: User, org_id: str, scope: Op
             timeout=settings.AGENT_TIMEOUT_S)
         variants = parse_variants(_load_json(text))
     except Exception as exc:
-        logger.warning("variant generation failed: %s", type(exc).__name__)
-        raise _ai_failed()
+        raise _ai_failed(exc, user)
     await _store(db, org_id, user.id, "variants", key, variants, model)
     return {"variants": variants, "cached": False, "model": model, "label": "AI-generated drafts. Review before use."}
 
@@ -487,8 +492,7 @@ async def create_brief(db: AsyncSession, user: User, org_id: str, scope: Optiona
             ]), timeout=settings.AGENT_TIMEOUT_S)
             ideas = parse_ideas(_load_json(text))
         except Exception as exc:
-            logger.warning("brief ideas failed: %s", type(exc).__name__)
-            raise _ai_failed()
+            raise _ai_failed(exc, user)
         await _store(db, org_id, user.id, "brief", key, ideas, model)
     saved, failed = 0, []
     for a in top:
