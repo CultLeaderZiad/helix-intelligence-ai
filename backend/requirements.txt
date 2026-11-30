@@ -12,6 +12,6 @@ httpx==0.28.1
 python-dotenv==1.2.3
 # S3-compatible client for Cloudflare R2 durable media storage
 boto3==1.43.93
-Pillow==12.3.0
+Pillow==13.0.0
 sentry-sdk[fastapi]==2.73.0
-pypdf==5.1.0
+pypdf==6.21.4
