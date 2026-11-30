@@ -104,6 +104,9 @@ async def enqueue_work(
             from app.services import embedded_worker
 
             await embedded_worker.ensure_running()
+            from app.services import job_runner
+
+            job_runner.wake()  # an idle loop may be in a long backoff sleep
         except Exception:
             logger.warning("could not check the embedded worker", exc_info=True)
     except IntegrityError:

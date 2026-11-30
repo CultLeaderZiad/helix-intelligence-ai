@@ -197,7 +197,7 @@ describe("W9-2 #7 tags and notes on a board card", () => {
 
 describe("customer-facing copy never names a data provider", () => {
   it("has no provider name in the record meter, cost or cap messages", async () => {
-    const { W9_COPY } = await import("@/i18n/w9Product").catch(() => ({}))
+    const { W9_COPY } = /** @type {{ W9_COPY?: object }} */ (await import("@/i18n/w9Product").catch(() => ({})))
     const files = await Promise.all([import("@/i18n/w9Product"), import("@/i18n/w9_2Product")])
     const text = JSON.stringify(files.map((m) => Object.values(m).map((v) => (typeof v === "object" ? Object.entries(v).map(([k, x]) => (typeof x === "function" ? String(x(1, 2)) : x)) : v))))
     expect(text).not.toMatch(/Metapi|Adyntel|Apify|ScrapeGraph/i)

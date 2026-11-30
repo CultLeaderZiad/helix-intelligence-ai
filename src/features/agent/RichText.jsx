@@ -20,9 +20,16 @@ export function renderInline(text) {
   })
 }
 
-/** Groups lines into blocks: { type: "p" | "ul" | "ol" | "h", items | text }. Pure, exported for tests. */
+/** @typedef {{ type: "p" | "ul" | "ol" | "h", text?: string, items?: string[] }} Block */
+
+/**
+ * Groups lines into blocks: { type: "p" | "ul" | "ol" | "h", items | text }. Pure, exported for tests.
+ * @returns {Block[]}
+ */
 export function parseBlocks(text) {
+  /** @type {Block[]} */
   const blocks = []
+  /** @type {Block | null} */
   let list = null
   const flush = () => { if (list) { blocks.push(list); list = null } }
   for (const raw of String(text ?? "").replace(/\r\n/g, "\n").split("\n")) {

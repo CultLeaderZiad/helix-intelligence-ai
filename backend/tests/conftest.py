@@ -68,3 +68,17 @@ def _fresh_rate_limit_buckets():
     yield
     reset_buckets()
     limits.reset()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_health_and_worker_state():
+    """/api/health caches a successful database check and the worker keeps
+    idle-backoff state; start every test from a clean slate."""
+    from app.api.routers import health
+    from app.services import job_runner
+
+    health.reset_db_check_cache()
+    job_runner.last_work_monotonic = None
+    yield
+    health.reset_db_check_cache()
+    job_runner.last_work_monotonic = None

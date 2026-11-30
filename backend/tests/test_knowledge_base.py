@@ -72,7 +72,7 @@ async def test_size_limits_and_file_type(monkeypatch):
             await kb_service.upload(db, actor, f"big {s}", "x" * 200)
         assert exc.value.status_code == 413
         with pytest.raises(HTTPException) as exc:
-            await kb_service.upload(db, actor, f"pdf {s}", "text", filename="a.pdf")
+            await kb_service.upload(db, actor, f"docx {s}", "text", filename="a.docx")
         assert exc.value.detail["code"] == "kb_file_type"
         assert (await db.execute(select(KbDocument).where(KbDocument.title.like(f"% {s}")))).scalars().all() == []
 

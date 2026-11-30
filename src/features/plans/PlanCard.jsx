@@ -19,6 +19,7 @@ export function formatPrice(value) {
  *   badge: string, status?: string, statusColor?: string, name: string, price?: string,
  *   period?: string, tagline?: string, trialNote?: string, features: string[], cta: string, to: string,
  *   onSelect?: () => void, busy?: boolean, highlight?: boolean,
+ *   secondary?: { label: string, to: string }, unavailable?: boolean,
  * }} props
  */
 export function PlanCard({ badge, status, statusColor = "#d4ff00", name, price, period, tagline, trialNote, features, cta, to, onSelect, busy = false, highlight, secondary, unavailable = false }) {

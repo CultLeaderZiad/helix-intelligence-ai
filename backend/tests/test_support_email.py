@@ -1,6 +1,7 @@
 """SUPPORT_EMAIL is the reply-to and the footer on every transactional send."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,12 @@ def test_support_email_defaults_to_the_published_address(monkeypatch):
         APP_BASE_URL="http://localhost:3000",
         BACKEND_CORS_ORIGINS="http://localhost:3000",
     )
-    assert cfg.SUPPORT_EMAIL == DEFAULT_SUPPORT_EMAIL == "support@cyreax.com"
+    assert cfg.SUPPORT_EMAIL == DEFAULT_SUPPORT_EMAIL
+    # The API and the SPA must publish the same address; the value itself is
+    # the owner's choice (backend/app/core/config.py, src/lib/supportEmail.js).
+    spa = (Path(__file__).resolve().parents[2] / "src/lib/supportEmail.js").read_text()
+    match = re.search(r'DEFAULT_SUPPORT_EMAIL\s*=\s*"([^"]+)"', spa)
+    assert match and match.group(1) == DEFAULT_SUPPORT_EMAIL
 
 
 def test_invalid_support_email_refuses_boot():

@@ -192,7 +192,7 @@ async def company_check(q: str = Query(..., min_length=2, max_length=300), db: A
                         current_user: User = Depends(get_current_user)):
     """Who is this company and is its own site ready to be found (SEO and AI readiness). Public files only; cached a week."""
     from app.core.tenancy import get_user_org_ids
-    from app.services import advertiser_service, company_check as service
+    from app.services import company_check as service
     from app.services.billing_service import is_platform_admin
     from app.services.creative_fingerprint import normalize_domain
     from sqlalchemy import func, select

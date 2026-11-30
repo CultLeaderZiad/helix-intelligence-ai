@@ -1,5 +1,6 @@
 import functools
 import pathlib
+import time
 from fastapi import APIRouter, Header, Response, status
 from typing import Optional
 from sqlalchemy import text, select
@@ -17,7 +18,7 @@ from app.core.observability import log_event
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-@router.get("/live")
+@router.api_route("/live", methods=["GET", "HEAD"])
 async def liveness():
     """Liveness probe: verifies process is alive and accepting traffic."""
     return {"status": "ok"}
@@ -88,24 +89,61 @@ async def _worker_status() -> dict:
         return {"mode": "unknown", "running": None, "last_poll_seconds_ago": None}
 
 
-@router.get("")
-@router.get("/")
+# Last successful database check: (monotonic time, alembic revision). Shared
+# by every /api/health request in this process; failures are never stored.
+_db_check_cache: Optional[tuple] = None
+
+
+def _cached_db_revision(now: float):
+    """(True, revision) while a successful check is younger than HEALTH_DB_CACHE_S."""
+    ttl = float(getattr(settings, "HEALTH_DB_CACHE_S", 0) or 0)
+    cached = _db_check_cache
+    if ttl <= 0 or cached is None or now - cached[0] >= ttl:
+        return False, None
+    return True, cached[1]
+
+
+def reset_db_check_cache() -> None:
+    """Forget the cached database check (tests, and after a manual migration)."""
+    global _db_check_cache
+    _db_check_cache = None
+
+
+@router.api_route("", methods=["GET", "HEAD"])
+@router.api_route("/", methods=["GET", "HEAD"])
 async def health_check(
     response: Response,
     x_admin_secret: Optional[str] = Header(None, alias="X-Admin-Secret"),
 ):
+    global _db_check_cache
     db_status = "unknown"
     db_error = None
     db_revision = None
+    # Strictly protect internal API presence diagnostics: only return when authenticated with admin secret
+    diagnostic_key = settings.HEALTH_DIAGNOSTIC_KEY
+    is_admin_req = bool(
+        diagnostic_key
+        and diagnostic_key != settings.SECRET_KEY
+        and x_admin_secret
+        and hmac.compare_digest(x_admin_secret.encode(), diagnostic_key.encode())
+    )
+    # A platform probe every few seconds must not keep a scale-to-zero
+    # database awake: reuse a recent successful check (HEALTH_DB_CACHE_S).
+    # Diagnostic (admin) requests always check the database for real.
+    fresh, cached_revision = (False, None) if is_admin_req else _cached_db_revision(time.monotonic())
     try:
-        async def _ping_db():
-            nonlocal db_revision
-            async with async_session_maker() as session:
-                await session.execute(text("SELECT 1"))
-                await session.execute(select(User.id).limit(1))
-                db_revision = await _database_revision(session)
+        if fresh:
+            db_revision = cached_revision
+        else:
+            async def _ping_db():
+                nonlocal db_revision
+                async with async_session_maker() as session:
+                    await session.execute(text("SELECT 1"))
+                    await session.execute(select(User.id).limit(1))
+                    db_revision = await _database_revision(session)
 
-        await asyncio.wait_for(_ping_db(), timeout=3.0)
+            await asyncio.wait_for(_ping_db(), timeout=3.0)
+            _db_check_cache = (time.monotonic(), db_revision)
         db_status = "connected"
     except (asyncio.TimeoutError, TimeoutError):
         db_status = "timeout"
@@ -116,15 +154,6 @@ async def health_check(
         db_status = "disconnected"
         db_error = "Database is unavailable"
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-
-    # Strictly protect internal API presence diagnostics: only return when authenticated with admin secret
-    diagnostic_key = settings.HEALTH_DIAGNOSTIC_KEY
-    is_admin_req = bool(
-        diagnostic_key
-        and diagnostic_key != settings.SECRET_KEY
-        and x_admin_secret
-        and hmac.compare_digest(x_admin_secret.encode(), diagnostic_key.encode())
-    )
 
     res = {
         "status": "ok" if db_status == "connected" else "degraded",

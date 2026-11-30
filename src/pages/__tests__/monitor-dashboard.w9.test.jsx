@@ -70,7 +70,7 @@ describe("monitor competitor dashboard", () => {
   })
 
   it("a plan without Ask Helix sees the dashboard but not the strategy button", async () => {
-    flags = { monitors: true }
+    flags = { monitors: true, ask_helix: false }
     getDashboard.mockResolvedValue({ ...DATA, can_generate_strategy: false })
     renderPage()
     await screen.findByTestId("score-total")

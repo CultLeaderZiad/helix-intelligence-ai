@@ -79,6 +79,8 @@ You can set up a free uptime monitor or cron ping to reduce cold starts:
 | `MONITOR_MAX_FAILURES` | Optional | Consecutive failed runs before a monitor self-pauses (default `5`) |
 | `RESEND_API_KEY` | Optional | Resend API key. Without it monitor alerts are in-app only |
 | `RESEND_FROM` | Optional | Verified From address. Planned value: `Helix <noreply@mail.cyreax.com>`. Read from the environment only; the app does not hardcode it |
+| `WORKER_IDLE_MAX_S` / `WORKER_ACTIVE_MAX_S` / `WORKER_ACTIVE_WINDOW_S` | Optional | Jobs worker idle backoff (defaults 1800 / 15 / 600 s) so the database can scale to zero. See docs/w8/free-worker.md |
+| `HEALTH_DB_CACHE_S` | Optional | Seconds `/api/health` reuses a successful DB check (default 900; 0 = every request). Point health checks and pingers at `/api/health/live` |
 | `SUPPORT_EMAIL` | Optional | Reply-To and the address in every transactional email footer. Default `support@cyreax.com` |
 | `META_ACCESS_TOKEN` | Optional | Meta Marketing / Ad Library API access |
 | `APIFY_API_TOKEN` | Optional | Apify Actor scraper API token |

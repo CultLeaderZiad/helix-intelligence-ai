@@ -15,7 +15,7 @@ import json
 import re
 import time
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
 from app.services.competitor_snapshot import parse_home, top_domain
 from app.services.safe_fetch import UnsafeFetch, safe_http_get_async
