@@ -22,7 +22,7 @@ The backend API runs at `http://localhost:8000/api`.
 
 ## Environment Variables
 
-All secrets (like `DATABASE_URL`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `SCRAPEGRAPH_API_KEY`, `SECRET_KEY`) are read securely from the environment. They should be set in a `.env.local` file for local development and in the deployment dashboard for production.
+All secrets (like `DATABASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `SCRAPEGRAPH_API_KEY`, `SECRET_KEY`) are read securely from the environment. They should be set in a `.env.local` file for local development and in the deployment dashboard for production.
 
 ## Deployment
 
@@ -40,14 +40,14 @@ The Render free web tier spins down instances after 15 minutes of inactivity, an
 
 #### Health Check & Keep-Warm Options (Optional)
 To check backend health and warm up the container:
-- **Health URL (Fast)**: `GET https://helix-intelligence-ai.onrender.com/health` (or `/`)
-- **API Diagnostics**: `GET https://helix-intelligence-ai.onrender.com/api/health`
+- **Liveness (no database)**: `GET https://helix-intelligence-ai.onrender.com/api/health/live` (also `/health`). Use this for Render's health check path and for every pinger, so the Neon compute can scale to zero.
+- **API Diagnostics**: `GET https://helix-intelligence-ai.onrender.com/api/health` (database, worker and migration state; queries the database)
 
 **External Keep-Warm Options (User Choice):**
 You can set up a free uptime monitor or cron ping to reduce cold starts:
 1. **UptimeRobot / Cron-Job.org / BetterStack (Free)**:
-   - Target URL: `https://helix-intelligence-ai.onrender.com/health`
-   - Frequency: Every **5–10 minutes**
+   - Target URL: `https://helix-intelligence-ai.onrender.com/api/health/live` (never `/api/health`: that one queries the database and keeps Neon awake)
+   - Frequency: Every **10–14 minutes** (Render free sleeps after 15 minutes without traffic)
    - HTTP Method: `GET`
 2. **Note on Free Tier Limits**:
    - Render free tier includes 750 free instance hours/month (enough for one service running continuously).
@@ -89,7 +89,7 @@ You can set up a free uptime monitor or cron ping to reduce cold starts:
 | `ADYNTEL_EMAIL` | Optional | Adyntel account email |
 | `SCRAPEGRAPH_API_KEY` | Optional | ScrapeGraph AI landing page enrichment |
 | `GROQ_API_KEY` | Optional | Groq primary LLM inference (Llama 3.3 70B) |
-| `OPENROUTER_API_KEY` | Optional | OpenRouter secondary LLM inference |
+| `OPENROUTER_API_KEY` | Unused | The OpenRouter tier was removed in `1358623` (the AI router is Groq, then Gemini). Nothing reads it for answers; `/api/health` diagnostics still report whether it is set. Safe to delete from Render |
 | `GEMINI_API_KEY` | Optional | Google Gemini final LLM inference fallback |
 
 ### Frontend (Vercel)

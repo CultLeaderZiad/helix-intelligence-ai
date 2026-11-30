@@ -20,7 +20,7 @@ dashboard, Scout/Lead generation and API keys (see `AUDIT-W8.md`). There is no
 faked data or fake UI standing in for unbuilt product.
 
 Read this file first, then follow the links below for the area you're
-touching. All four documents are written for a developer or AI agent
+touching. All of these documents are written for a developer or AI agent
 with no prior context on this conversation.
 
 ## Documentation map
@@ -29,6 +29,7 @@ with no prior context on this conversation.
 |---|---|
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Frontend stack, project structure, component architecture, the page → hook → service contract, data models |
 | [`API_CONTRACTS.md`](./API_CONTRACTS.md) | The FastAPI service contracts, request/response shapes, how the data boundary works |
+| [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) | Colour, type and radius tokens, UI primitives, RTL and copy rules |
 | [`DEVELOPMENT.md`](./DEVELOPMENT.md) | How to run locally, how to build, environment variables, known TODOs, PLANNED integrations, status reporting rules |
 
 ## Status & Reporting Rules

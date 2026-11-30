@@ -121,9 +121,7 @@ The AI router provides **automatic failover** across multiple LLM providers:
 ```
 Tier 1: Groq (Primary)
   ↓ if rate-limited (429) or error
-Tier 2: OpenRouter (Fallback)
-  ↓ if unavailable
-Tier 3: Gemini (Tertiary)
+Tier 2: Gemini (Fallback; walks to the next Gemini model on 404/503)
   ↓ if all fail
 Raise: "All AI providers failed"
 ```
@@ -132,9 +130,10 @@ Raise: "All AI providers failed"
 
 | Tier | Provider | Model | Use Case |
 |------|----------|-------|----------|
-| 1 | Groq | GPT-OSS-120B | Primary (fastest, cheapest) |
-| 2 | OpenRouter | Varies | Fallback (more models) |
-| 3 | Gemini | Gemini Pro | Last resort |
+| 1 | Groq | `GROQ_MODEL` (default `openai/gpt-oss-120b`) | Primary (fastest, cheapest) |
+| 2 | Gemini | `GEMINI_TEXT_MODEL` (default `gemini-3.1-flash-lite`) | Fallback |
+
+OpenRouter was removed in `1358623`.
 
 #### Trial Mode Restrictions
 
@@ -272,7 +271,7 @@ See `.env.example` for required configuration:
 | `BRIGHTDATA_API_KEY` | For scraping | Bright Data proxy |
 | `APIFY_API_TOKEN` | For scraping | Apify cloud actors |
 | `GROQ_API_KEY` | For AI | Groq inference |
-| `OPENROUTER_API_KEY` | For AI | OpenRouter fallback |
+| `GEMINI_API_KEY` | For AI | Gemini fallback (OpenRouter was removed) |
 
 ---
 
