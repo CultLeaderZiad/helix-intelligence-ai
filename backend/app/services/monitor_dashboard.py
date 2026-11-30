@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime
 import logging
-import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException

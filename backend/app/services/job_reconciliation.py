@@ -461,9 +461,14 @@ async def reconciliation_loop(interval_s: int = 60) -> None:
     Nothing would ever look at it again. The timer closes that gap so the user
     finds out in about two minutes instead of never.
     """
+    from app.services.job_runner import align_with_worker
+
     while True:
         try:
             await asyncio.sleep(interval_s)
+            # Idle worker: sweep with its next (rare) poll, not on our own
+            # timer, so the database gets long quiet gaps and can suspend.
+            await align_with_worker()
             await reconcile_once()
         except asyncio.CancelledError:
             raise

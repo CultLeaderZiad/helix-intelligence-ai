@@ -298,6 +298,20 @@ class Settings(BaseSettings):
     # Run the jobs worker inside the API process (free hosting, one service).
     # The API login must also be GRANTed helix_worker. See docs/w8/free-worker.md.
     EMBEDDED_WORKER_ENABLED: bool = os.getenv("EMBEDDED_WORKER_ENABLED", "false").lower() == "true"
+    # Idle backoff for the jobs worker (app/services/job_runner.py). With an
+    # empty queue the poll interval doubles from the base (2 s) up to
+    # WORKER_IDLE_MAX_S, so the database can scale to zero (Neon suspends a
+    # compute after 5 minutes without queries). New work queued by this
+    # process wakes the loop at once, so Discover latency does not change.
+    # For WORKER_ACTIVE_WINDOW_S after the last claimed item the cap is
+    # WORKER_ACTIVE_MAX_S, so retries and follow-up items start quickly.
+    WORKER_IDLE_MAX_S: float = float(os.getenv("WORKER_IDLE_MAX_S", "1800"))
+    WORKER_ACTIVE_MAX_S: float = float(os.getenv("WORKER_ACTIVE_MAX_S", "15"))
+    WORKER_ACTIVE_WINDOW_S: float = float(os.getenv("WORKER_ACTIVE_WINDOW_S", "600"))
+    # /api/health reuses a successful database check for this many seconds so
+    # a 5-second platform health probe does not keep the database awake.
+    # Failures are never cached. 0 checks on every request.
+    HEALTH_DB_CACHE_S: float = float(os.getenv("HEALTH_DB_CACHE_S", "900"))
     DISCOVER_JOB_DEADLINE_S: int = int(os.getenv("DISCOVER_JOB_DEADLINE_S", "600"))
     # Global hard stop for paid provider calls (see app/services/provider_budget.py).
     DISCOVER_ENABLED: bool = os.getenv("DISCOVER_ENABLED", "true").lower() in ("true", "1", "yes")

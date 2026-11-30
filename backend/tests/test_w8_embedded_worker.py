@@ -238,7 +238,7 @@ async def test_health_reports_worker_state_without_secrets(monkeypatch):
     from app.api.routers import health
 
     monkeypatch.setattr(settings, "EMBEDDED_WORKER_ENABLED", False)
-    assert health._worker_status() == {"mode": "external_or_disabled", "running": None, "last_poll_seconds_ago": None}
+    assert await health._worker_status() == {"mode": "external_or_disabled", "running": None, "last_poll_seconds_ago": None}
 
     async def no_work(owner):
         return None
@@ -248,7 +248,7 @@ async def test_health_reports_worker_state_without_secrets(monkeypatch):
     await embedded_worker.start()
     try:
         assert await _until(lambda: _polled(), timeout=10)
-        state = health._worker_status()
+        state = await health._worker_status()
         assert state["mode"] == "embedded" and state["running"] is True
         assert 0 <= state["last_poll_seconds_ago"] <= 5
     finally:

@@ -56,6 +56,7 @@ export function Folder({ color = "black", size = "md", className, ...props }) {
   const scale = SIZE_SCALES[size] ?? 1
   const [isHovered, setIsHovered] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
+  /** @param {number} [delay] @returns {import("motion/react").Transition} */
   const spring = (delay = 0) => ({ type: "spring", stiffness: 120, damping: 13, delay })
 
   return (
