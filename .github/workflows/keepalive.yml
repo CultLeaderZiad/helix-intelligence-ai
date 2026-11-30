@@ -1,4 +1,5 @@
 # Pings the free Render web service so it is less likely to sleep.
+# Uses /api/health/live (no database) so the ping never wakes Neon.
 # GitHub runs this schedule only from the default branch, and a run can
 # start a few minutes after the cron time. workflow_dispatch works on any branch.
 name: Keepalive
@@ -18,7 +19,7 @@ jobs:
     steps:
       - name: Wake the free Render service
         run: |
-          url="https://helix-intelligence-ai.onrender.com/api/health"
+          url="https://helix-intelligence-ai.onrender.com/api/health/live"
           attempt=1
           while [ "$attempt" -le 3 ]; do
             echo "Health attempt ${attempt}/3"
