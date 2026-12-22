@@ -37,3 +37,11 @@ jobs:
           done
           echo "Health check failed after 3 attempts"
           exit 1
+      # A failed run notifies through GitHub: this is the outage alert.
+      - name: Check database, worker and ad search
+        run: |
+          body=$(curl --silent --show-error --max-time 90 --retry 2 --retry-all-errors "https://helix-intelligence-ai.onrender.com/api/health")
+          echo "$body"
+          echo "$body" | jq -e '.db == "connected"' > /dev/null || { echo "::error::Database is not connected"; exit 1; }
+          echo "$body" | jq -e '.worker.running != false' > /dev/null || { echo "::error::The jobs worker is not running"; exit 1; }
+          echo "$body" | jq -e '.search != "failing"' > /dev/null || { echo "::error::Ad search (Metapi) is failing"; exit 1; }

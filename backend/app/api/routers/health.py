@@ -79,6 +79,20 @@ def _migration_status(db_revision) -> dict:
     }
 
 
+def _search_status() -> str:
+    """'ok' or 'failing' from this process's last ad search, 'unknown' before the first one.
+
+    No provider is called and no key is named; a missing key is 'failing'."""
+    from app.services.scraping import metapi_provider
+
+    if not env_secret("METAPI_API_KEY", "METAPI_KEY", "METAPI_TOKEN", "Meta_Api", "META_API", "meta_api",
+                      fallback=settings.METAPI_API_KEY):
+        return "failing"
+    if metapi_provider.last_task is None:
+        return "unknown"
+    return "ok" if metapi_provider.last_task[1] else "failing"
+
+
 async def _worker_status() -> dict:
     try:
         from app.services import embedded_worker
@@ -160,6 +174,9 @@ async def health_check(
         "service": "helix-backend",
         "db": db_status,
         "providers": "not_checked",
+        "search": _search_status(),
+        # The deployed commit, so a release can be confirmed from outside.
+        "version": (os.getenv("RENDER_GIT_COMMIT") or "unknown")[:7],
         "worker": await _worker_status(),
         "migration": _migration_status(db_revision),
     }

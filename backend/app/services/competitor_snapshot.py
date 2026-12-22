@@ -95,6 +95,25 @@ def top_domain(domains: List[Optional[str]]) -> Optional[str]:
     return counts.most_common(1)[0][0] if counts else None
 
 
+async def site_identity(domain: str) -> Dict[str, Optional[str]]:
+    """The Facebook link and brand name a site gives for itself, for Discover. {} when it cannot be read.
+
+    The address is typed by the user, so only the SSRF-guarded fetch is used. Never raises."""
+    hit = _cache.get(domain)
+    data = hit["data"] if hit and time.monotonic() - hit["at"] < CACHE_TTL_S else None
+    if data is None:
+        try:
+            resp = await safe_http_get_async(f"https://{domain}/", timeout=8.0, max_redirects=3, max_bytes=MAX_BYTES,
+                                             headers={"User-Agent": "HelixBot/1.0 (+public page, one request)", "Accept": "text/html"})
+            if resp.status_code >= 400:
+                return {}
+            html = resp.content[:MAX_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+            data = parse_home(html, str(getattr(resp, "url", f"https://{domain}/")))
+        except Exception:
+            return {}
+    return {"facebook": (data.get("social") or {}).get("Facebook"), "site_name": data.get("site_name")}
+
+
 async def snapshot(user_id: str, domain: Optional[str], unlimited: bool = False) -> Dict[str, Any]:
     if not domain:
         raise HTTPException(status_code=404, detail={

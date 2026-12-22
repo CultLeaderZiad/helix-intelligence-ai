@@ -1,5 +1,5 @@
 from pydantic import BaseModel, field_validator
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 
 class SearchParams(BaseModel):
     query: Optional[str] = None
@@ -47,3 +47,6 @@ class Job(BaseModel):
     # blaming the user's search.
     failure_kind: Optional[str] = None
     entity_profile: Optional[Dict[str, Any]] = None
+    # Advertiser pages seen in the results ({page_id, name, ads}), best guess
+    # first. Search a page_id to get exactly that page's ads.
+    page_candidates: List[Dict[str, Any]] = []

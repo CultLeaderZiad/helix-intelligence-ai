@@ -60,7 +60,7 @@ no API-key or third-party-token login (W8).
 | GET | `/drafts` | The caller's saved search drafts in the active workspace (`{items: [{id, title, query, notes, filters, created_at}]}`), newest first, at most 50. |
 | POST | `/drafts` | Save a draft (`title`, `query` required, `notes`, `filters`). Only `country`, `min_days_active`, `min_score` are kept from `filters`. `201`; empty query `422`; over 50 drafts `409`. |
 | DELETE | `/drafts/{id}` | Delete one of the caller's own drafts; anyone else's is `404`. |
-| GET | `/jobs/{job_id}` | Status, stage, deadline, `failure_kind`. A job stopped by the global hard stop fails with `failure_kind` `discover_paused` or `provider_budget` and its credit is refunded. |
+| GET | `/jobs/{job_id}` | Status, stage, deadline, `failure_kind`. A job stopped by the global hard stop fails with `failure_kind` `discover_paused` or `provider_budget` and its credit is refunded. `page_candidates` lists the advertiser pages seen in the results (`{page_id, name, ads}`, best guess first); search a `page_id` to get only that page's ads. |
 | POST | `/jobs/{job_id}/cancel` | Tenant-checked cancellation. |
 | GET | `/stored-results?query=&max_age_days=` | W9-1. Latest finished search for `query` in the caller's workspace (JSON or Markdown). Never starts a search; 0 credits, 0 Metapi records. `max_age_days` > 0 only considers searches within that many days that found ads (the UI uses 7 to offer "View stored results (0 records)" before a paid run). JSON adds `job_id`, `searched_at`, `records_used: 0`. `404` if none. |
 | GET | `/jobs/{job_id}/results` | Paginated creatives. `sort` = `days_active_desc` (default), `best_match` (page-name matches, then headline or landing site, then ads that only mention the words; each item carries `match` = `advertiser`, `headline`, `mention` or null), `first_seen_desc`, `composite_desc`, `hook_desc`, `impressions_desc`; anything else is `422`. Nulls sort last. Optional view filters on stored rows: `min_days` ∈ {30, 60, 90} (ads with an unknown run length are excluded and counted in `hidden_unknown_run_length`, never treated as 0) and `min_score` 0–10 (text-rubric minimum); other values are `422`. |
@@ -210,8 +210,9 @@ support tickets, usage, system health, plans, broadcast and updates.
 
 ### Health — `/api/health`
 
-`GET /api/health` (no auth) returns `{status, service, db, providers, worker,
-migration}`. `migration` is `{database_revision, code_head, up_to_date}`:
+`GET /api/health` (no auth) returns `{status, service, db, providers, search, version,
+worker, migration}`. `version` is the deployed commit (7 characters). `search` is `ok` or
+`failing` from this process's last ad search, `unknown` before the first; it never calls the provider. `migration` is `{database_revision, code_head, up_to_date}`:
 Alembic revision ids only, for checking production migration state after a
 deploy. `GET /api/health/live` and `/ready` are unchanged.
 

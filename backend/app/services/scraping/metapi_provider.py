@@ -164,6 +164,42 @@ def pick_brand_page(items: list, brand: str) -> Optional[Tuple[str, str]]:
     return max(counts.items(), key=lambda kv: kv[1])[0]
 
 
+MAX_PAGE_CANDIDATES = 8
+
+
+def page_candidates(items: list, brand: str, exclude: Optional[str] = None) -> List[dict]:
+    """The advertiser pages behind keyword results, for the user to pick from:
+    pages named after the brand first, then those with the most ads."""
+    pages: dict = {}
+    for item in items or []:
+        page_id = str(item.get("provider_page_id") or "").strip()
+        name = str(item.get("provider_page_name") or "").strip()
+        if name and _PAGE_ID.match(page_id) and page_id != exclude:
+            page = pages.setdefault(page_id, {"page_id": page_id, "name": name[:200], "ads": 0})
+            page["ads"] += 1
+    target = _norm(brand)
+
+    def named(page: dict) -> bool:
+        return phrase_in(brand, page["name"]) or bool(target and len(target) > 3 and target in _norm(page["name"]))
+
+    return sorted(pages.values(), key=lambda p: (not named(p), -p["ads"]))[:MAX_PAGE_CANDIDATES]
+
+
+# Facebook's newer profile-style pages link to a profile id (61 + 12 digits),
+# which is not the page id the Ad Library knows them by.
+_PROFILE_ID = re.compile(r"^61\d{12}$")
+
+
+def ad_library_page_id(facebook_link: Optional[str]) -> Optional[str]:
+    """The page id inside a Facebook link, when it is one the Ad Library can look up."""
+    page_id = page_id_from_query(facebook_link or "")
+    return None if page_id and _PROFILE_ID.match(page_id) else page_id
+
+
+# Outcome of this process's last Metapi task: (monotonic time, ok). Read by /api/health.
+last_task: Optional[Tuple[float, bool]] = None
+
+
 def _text(value) -> str:
     return str(value).strip() if value is not None else ""
 
@@ -224,6 +260,8 @@ class MetapiProvider(ScraperProvider):
         self.user_id = user_id
         # Keyword ads to read; None uses METAPI_RESOLVE_COUNT.
         self.resolve_count: Optional[int] = None
+        # Advertiser pages seen in the keyword results (see page_candidates).
+        self.page_candidates: List[dict] = []
         self.metapi_api_key = env_secret(
             "METAPI_API_KEY",
             "METAPI_KEY",
@@ -252,6 +290,7 @@ class MetapiProvider(ScraperProvider):
         self.records_refused = False
         self.resolved_page_id = None
         self.resolved_page_name = None
+        self.page_candidates = []
         if not self.metapi_api_key:
             logger.warning("Metapi credentials missing. Skipping Metapi fallback.")
             return []
@@ -275,6 +314,30 @@ class MetapiProvider(ScraperProvider):
                 return self._finish(items[:max_records], self.resolved_page_name or page_id)
 
             search_query = brand_term(query)
+            # Names the brand's page may carry: what was typed, plus what its own site says.
+            brand_names = [search_query]
+            site = domain_term(query)
+            if site and self.resolve_count:
+                from app.services.competitor_snapshot import site_identity
+
+                if progress_callback:
+                    await progress_callback(0, "Reading the website for its Facebook page...")
+                identity = await site_identity(site)
+                site_page = ad_library_page_id(identity.get("facebook"))
+                if site_page:
+                    items = await self._run_task({"advertiser_id": site_page, "count": int(max_records), **metapi_task_filters(filters, advertiser=True)}, progress_callback)
+                    if items:
+                        self.last_mode = "advertiser"
+                        self.resolved_page_id = site_page
+                        self.resolved_page_name = _first_page_name(items)
+                        return self._finish(items[:max_records], self.resolved_page_name or search_query)
+                    if items is None and self.records_refused:
+                        return []
+                brand_names += [n for n in (social_term(identity.get("facebook") or ""), identity.get("site_name")) if n]
+
+            def find_page(items: list) -> Optional[Tuple[str, str]]:
+                return next((m for m in (pick_brand_page(items, n) for n in brand_names) if m), None)
+
             base_count = max(int(max_records), int(settings.METAPI_RESOLVE_COUNT))
             resolve_count = max(base_count, int(self.resolve_count or 0))
             # count caps what Metapi collects (and bills as records). Exact
@@ -294,6 +357,7 @@ class MetapiProvider(ScraperProvider):
                 keyword_items = await self._run_task({**keyword_payload, "count": base_count}, progress_callback)
             if keyword_items is None:
                 return []
+            searched_all = False
             if not keyword_items:
                 # Nothing contains the exact phrase (a lesser-known name, a typo, or word order):
                 # one looser pass, so any search gets whatever Meta really has for those words.
@@ -314,9 +378,11 @@ class MetapiProvider(ScraperProvider):
                 if loose_items is None:
                     return []
                 keyword_items = loose_items
+                searched_all = loose_payload["active_status"] == "all"
 
-            match = pick_brand_page(keyword_items, search_query)
-            if not match and self.resolve_count and not (filters or {}).get("active_status"):
+            match = find_page(keyword_items)
+            # After an all-ads pass there is nothing more to find: asking again only costs time and records.
+            if not match and not searched_all and self.resolve_count and not (filters or {}).get("active_status"):
                 # Without a status filter Metapi returns running ads only, which hides a brand
                 # whose own ads have ended. Look once through all ads for the brand's page.
                 if progress_callback:
@@ -325,7 +391,7 @@ class MetapiProvider(ScraperProvider):
                     {**keyword_payload, "count": resolve_count, "active_status": "all"}, progress_callback
                 )
                 self.records_refused = False  # optional step: what was already found still counts
-                match = pick_brand_page(all_items or [], search_query)
+                match = find_page(all_items or [])
                 known = {str(i.get("provider_id")) for i in keyword_items}
                 # Keep only pages named after the brand; ended ads that just mention it are noise.
                 keyword_items = keyword_items + [
@@ -333,6 +399,7 @@ class MetapiProvider(ScraperProvider):
                     if str(i.get("provider_id")) not in known
                     and phrase_in(search_query, i.get("provider_page_name"))
                 ]
+            self.page_candidates = page_candidates(keyword_items, search_query)
             if match:
                 from app.services import provider_budget
 
@@ -350,6 +417,7 @@ class MetapiProvider(ScraperProvider):
                         self.last_mode = "advertiser"
                         self.resolved_page_id = page_id
                         self.resolved_page_name = page_name
+                        self.page_candidates = page_candidates(keyword_items, search_query, exclude=page_id)
                         return self._finish(advertiser_items[:max_records], page_name)
 
             # A Discover search ranks every ad it paid for; a monitor keeps
@@ -366,13 +434,9 @@ class MetapiProvider(ScraperProvider):
         return parsed
 
     async def _run_task(self, payload: dict, progress_callback=None) -> Optional[list]:
-        """Create a Metapi task, wait for it, and return its ads; None on failure.
-
-        Results are fetched only for a finished task; an unfinished one is a
-        provider failure the job may retry, never an empty result.
-        """
+        """One Metapi task: reserve its records, run it, then count what it really returned."""
+        global last_task
         from app.services import provider_budget
-        from app.services.safe_fetch import safe_request_async
 
         # Metapi bills records: reserve this task's count first.
         # Never ask for more than the per-task cap; that count is what is billed.
@@ -382,6 +446,23 @@ class MetapiProvider(ScraperProvider):
         ):
             self.records_refused = True
             return None
+        try:
+            items = await self._fetch_task(payload, progress_callback)
+        except Exception:
+            last_task = (time.monotonic(), False)
+            raise
+        last_task = (time.monotonic(), items is not None)
+        if items is not None:
+            await provider_budget.settle_provider_records("metapi", payload["count"], len(items), org_id=self.org_id)
+        return items
+
+    async def _fetch_task(self, payload: dict, progress_callback=None) -> Optional[list]:
+        """Create a Metapi task, wait for it, and return its ads; None on failure.
+
+        Results are fetched only for a finished task; an unfinished one is a
+        provider failure the job may retry, never an empty result.
+        """
+        from app.services.safe_fetch import safe_request_async
 
         headers = {
             "Authorization": "Bearer " + self.metapi_api_key.strip().strip('"').strip("'"),

@@ -189,7 +189,16 @@ from app.services.query_bounds import pagination_bounds
 from app.services.discovery_cache import discovery_cache_identity
 
 
+def _with_page_candidates(entity_profile: Optional[dict], pages: Optional[list]) -> Optional[dict]:
+    """Stored inside the job's JSON column (no migration); _job_response returns it as its own field."""
+    return {**(entity_profile or {}), "page_candidates": pages} if pages else entity_profile
+
+
 def _job_response(job: ScrapeJob) -> Job:
+    profile = getattr(job, "entity_profile", None)
+    pages = profile.get("page_candidates") if isinstance(profile, dict) else None
+    if pages is not None:
+        profile = {k: v for k, v in profile.items() if k != "page_candidates"} or None
     # Job rows are nullable at the model level; the response schema is not.
     # Coalesce so a legacy/partial row serializes instead of 500ing.
     return Job(
@@ -208,7 +217,8 @@ def _job_response(job: ScrapeJob) -> Job:
         deadline_at=_isoformat_utc(job.deadline_at) if job.deadline_at else None,
         error=job.error_msg,
         failure_kind=job.failure_kind,
-        entity_profile=getattr(job, "entity_profile", None),
+        entity_profile=profile,
+        page_candidates=pages or [],
     )
 
 
@@ -1107,7 +1117,7 @@ async def _run_discovery_pipeline(
                             f"Content creators grow via livestreams, clipping, and sponsors rather than direct Meta feed ads. See Entity Dossier."
                         )
                     else:
-                        label = f"No active ads found for '{query}'. Check the spelling, try the company's website address, its Facebook page link, or a broader keyword, then search again."
+                        label = f"No ads found in the Meta Ad Library for '{query}'. Check the spelling, try the company's website address, its Facebook page link, or a broader keyword, then search again."
                     _set_discovery_terminal(job, status="succeeded", stage_label=label)
                     job.stage = "zero_results"
                     job.record_count = 0
@@ -1258,7 +1268,7 @@ async def _run_discovery_pipeline(
             )
             completed = job is not None
             if job:
-                job.entity_profile = entity_profile
+                job.entity_profile = _with_page_candidates(entity_profile, getattr(metapi, "page_candidates", None))
                 if saved_creatives == 0:
                     if entity_profile and entity_profile.get("entity_type") == "creator_streamer":
                         disambig = entity_profile.get("disambiguation", {})
