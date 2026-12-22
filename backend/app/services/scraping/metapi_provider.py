@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+import unicodedata
 import re
 from typing import List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
@@ -13,7 +14,8 @@ from app.core.credentials import env_secret
 logger = logging.getLogger(__name__)
 
 _PAGE_ID = re.compile(r"^\d{5,20}$")
-_NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global")
+_NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global", "com", "corp", "corporation",
+                  "company", "limited", "gmbh", "plc", "الرسمية", "الرسمي")
 
 
 _SOCIAL_HOSTS = ("facebook.com", "fb.com", "fb.me", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
@@ -111,11 +113,29 @@ def domain_term(query: str) -> Optional[str]:
     return text if "." in text and " " not in text and len(text) > 3 else None
 
 
+def fold(text: str) -> str:
+    """Lower case without accents or Arabic marks, in any script: 'Pokémon' -> 'pokemon', 'أمازون' -> 'امازون'."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").lower().replace("ة", "ه").replace("ى", "ي")
+
+
+_FOLDED_SUFFIXES = frozenset(fold(s) for s in _NAME_SUFFIXES)
+
+
 def _norm(name: str) -> str:
-    words = re.findall(r"[a-z0-9]+", (name or "").lower())
-    while words and words[-1] in _NAME_SUFFIXES:
+    words = re.findall(r"[^\W_]+", fold(name))
+    while len(words) > 1 and words[-1] in _FOLDED_SUFFIXES:
         words.pop()
     return "".join(words)
+
+
+def phrase_in(phrase: str, text: Optional[str]) -> bool:
+    """Whole-word match in any script, ignoring case, accents and punctuation between words."""
+    words = re.findall(r"[^\W_]+", fold(phrase))
+    if not words:
+        return False
+    pattern = r"(?<![^\W_])" + r"[\W_]*".join(map(re.escape, words)) + r"(?![^\W_])"
+    return bool(re.search(pattern, fold(text or "")))
 
 
 def pick_brand_page(items: list, brand: str) -> Optional[Tuple[str, str]]:
@@ -290,6 +310,23 @@ class MetapiProvider(ScraperProvider):
                 keyword_items = loose_items
 
             match = pick_brand_page(keyword_items, search_query)
+            if not match and self.resolve_count and not (filters or {}).get("active_status"):
+                # Without a status filter Metapi returns running ads only, which hides a brand
+                # whose own ads have ended. Look once through all ads for the brand's page.
+                if progress_callback:
+                    await progress_callback(0, "Looking for the brand's own page...")
+                all_items = await self._run_task(
+                    {**keyword_payload, "count": resolve_count, "active_status": "all"}, progress_callback
+                )
+                self.records_refused = False  # optional step: what was already found still counts
+                match = pick_brand_page(all_items or [], search_query)
+                known = {str(i.get("provider_id")) for i in keyword_items}
+                # Keep only pages named after the brand; ended ads that just mention it are noise.
+                keyword_items = keyword_items + [
+                    i for i in all_items or []
+                    if str(i.get("provider_id")) not in known
+                    and phrase_in(search_query, i.get("provider_page_name"))
+                ]
             if match:
                 from app.services import provider_budget
 
@@ -311,7 +348,7 @@ class MetapiProvider(ScraperProvider):
 
             # A Discover search ranks every ad it paid for; a monitor keeps
             # its usual number whatever the env says, so its diff stays stable.
-            return self._finish(keyword_items[:resolve_count if self.resolve_count else int(max_records)], search_query)
+            return self._finish(keyword_items if self.resolve_count else keyword_items[:max_records], search_query)
 
         except Exception as e:
             logger.error(f"Metapi API request failed: {e}")

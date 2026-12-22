@@ -71,7 +71,8 @@ async def test_discover_reads_and_keeps_more_keyword_ads(metapi):
     provider, posted = metapi
     provider.resolve_count = 30
     assert len(await provider.search("real madrid", max_records=15)) == 30
-    assert [p["count"] for p in posted] == [30]
+    # No page is named after the brand, so ended ads are checked once too.
+    assert [(p["count"], p.get("active_status")) for p in posted] == [(30, None), (30, "all")]
 
 
 @pytest.mark.asyncio
@@ -84,7 +85,7 @@ async def test_a_nearly_used_budget_falls_back_to_the_smaller_read(metapi, monke
 
     monkeypatch.setattr(provider_budget, "reserve_provider_records", only_15_left)
     assert len(await provider.search("real madrid", max_records=15)) == 15
-    assert [p["count"] for p in posted] == [15] and provider.records_refused is False
+    assert [p["count"] for p in posted] == [15, 15] and provider.records_refused is False
 
 
 @pytest.mark.asyncio
@@ -173,7 +174,7 @@ async def test_best_match_order_and_field():
 
 def test_discover_estimate_counts_the_larger_read():
     assert provider_budget.discover_record_estimate() == (
-        provider_budget.task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + provider_budget.task_record_count(15)
+        2 * provider_budget.task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + provider_budget.task_record_count(15)
     )
 
 
@@ -183,3 +184,70 @@ async def test_a_monitor_keeps_its_usual_number_of_ads_whatever_the_env_says(met
     monkeypatch.setattr(settings, "METAPI_RESOLVE_COUNT", 30)
     assert len(await provider.search("real madrid", max_records=15)) == 15
     assert [p["count"] for p in posted] == [30]
+
+
+@pytest.mark.parametrize("page, query", [
+    ("Booking.com", "booking.com"), ("Pokémon", "pokemon"), ("طلبات", "طلبات"), ("أمازون الرسمية", "امازون"),
+    ("L'Oréal", "loreal"), ("Müller GmbH", "muller"), ("The Shop", "the shop"),
+])
+def test_the_brand_page_is_found_in_any_script(page, query):
+    ads = [{"provider_page_id": "222222", "provider_page_name": page}]
+    assert mp.pick_brand_page(ads, mp.brand_term(query)) == ("222222", page)
+    assert match_level(_ad(brand=page), query) == "advertiser"
+
+
+@pytest.fixture
+def ended_brand(monkeypatch):
+    """The brand's own ads have ended: only a search through all ads shows its page."""
+    posted, results = [], {}
+
+    def rows(payload):
+        if "advertiser_id" in payload:
+            return [{"provider_id": 900, "provider_page_id": "222222", "provider_page_name": "Zeta", "bodies": ["own"]}]
+        base = [{"provider_id": 1, "provider_page_id": "111111", "provider_page_name": "Other", "bodies": ["zeta tips"]}]
+        if payload.get("active_status") == "all":
+            base.append({"provider_id": 2, "provider_page_id": "222222", "provider_page_name": "Zeta", "bodies": ["own"]})
+        return base
+
+    async def sleep(_s):
+        return None
+
+    async def fake(method, url, **kw):
+        if method == "POST":
+            posted.append(kw["json"])
+            results[f"t{len(posted)}"] = rows(kw["json"])
+            return httpx.Response(202, json={"task_id": f"t{len(posted)}"})
+        if url.endswith("/status"):
+            return httpx.Response(200, json={"status": "succeeded"})
+        return httpx.Response(200, json={"data": results[url.split("/tasks/")[1].split("/")[0]]})
+
+    monkeypatch.setattr(mp.asyncio, "sleep", sleep)
+    monkeypatch.setattr(safe_fetch, "safe_request_async", fake)
+    provider = mp.MetapiProvider(None, "", "")
+    provider.metapi_api_key = "test-key-not-real"
+    return provider, posted
+
+
+@pytest.mark.asyncio
+async def test_a_brand_whose_ads_ended_is_still_found(ended_brand):
+    provider, posted = ended_brand
+    provider.resolve_count = 30
+    ads = await provider.search("zeta", max_records=15)
+    assert provider.last_mode == "advertiser" and [a.brand_name for a in ads] == ["Zeta"]
+    assert len(posted) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_chosen_status_filter_and_monitors_do_not_search_ended_ads(ended_brand):
+    provider, posted = ended_brand
+    await provider.search("zeta", max_records=15)  # a monitor
+    provider.resolve_count = 30
+    await provider.search("zeta", max_records=15, filters={"active_status": "active"})
+    assert len(posted) == 2 and provider.last_mode == "keyword"
+
+
+def test_a_website_search_does_not_keep_every_ad_without_a_landing_site():
+    from app.services.discover_service import _is_creative_relevant
+
+    assert not _is_creative_relevant(_ad(brand="Dentist", body="Book a visit"), "https://zeta.example")
+    assert _is_creative_relevant(_ad(brand="Zeta"), "https://zeta.example")

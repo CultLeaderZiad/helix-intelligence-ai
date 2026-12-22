@@ -95,19 +95,15 @@ MATCH_RANK = {MATCH_ADVERTISER: 0, MATCH_HEADLINE: 1, MATCH_MENTION: 2}
 def match_level(creative, query: str, *, advertiser_mode: bool = False) -> str:
     """Where the searched name appears: the advertiser's page name, the ad's
     headline or landing site, or only somewhere in its text."""
-    from app.services.scraping.metapi_provider import brand_term
+    from app.services.scraping.metapi_provider import _norm, brand_term, phrase_in
 
     if advertiser_mode:
         return MATCH_ADVERTISER
-    words = re.findall(r"[^\W_]+", brand_term(query))
-    if not words:
-        return MATCH_MENTION
-    phrase = re.compile(r"(?<![^\W_])" + r"[\W_]*".join(map(re.escape, words)) + r"(?![^\W_])")
-    if phrase.search((getattr(creative, "brand_name", "") or "").lower()):
+    term = brand_term(query)
+    brand_name = getattr(creative, "brand_name", "") or ""
+    if phrase_in(term, brand_name) or (_norm(term) and _norm(term) == _norm(brand_name)):
         return MATCH_ADVERTISER
-    if phrase.search((getattr(creative, "headline", "") or "").lower()):
-        return MATCH_HEADLINE
-    if phrase.search((getattr(creative, "landing_domain", "") or "").lower()):
+    if phrase_in(term, getattr(creative, "headline", "")) or phrase_in(term, getattr(creative, "landing_domain", "")):
         return MATCH_HEADLINE
     return MATCH_MENTION
 
@@ -124,7 +120,7 @@ def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] =
     if "." in clean_q and " " not in clean_q:
         q_dom = clean_q.split("://")[-1].split("/")[0].replace("www.", "")
         c_dom = (getattr(creative, "landing_domain", "") or "").lower()
-        if q_dom in c_dom or c_dom in q_dom:
+        if c_dom and (q_dom in c_dom or c_dom in q_dom):
             return True
 
     headline = (getattr(creative, "headline", "") or "").lower()
@@ -142,6 +138,10 @@ def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] =
             fc_clean = fc.lower().strip()
             if fc_clean and fc_clean in text_corpus and clean_q not in brand_name:
                 return False
+
+    # The brand is in the page name, headline or landing site (any script, accents ignored).
+    if match_level(creative, query) != MATCH_MENTION:
+        return True
 
     tokens = [t for t in re.findall(r"\w+", clean_q) if len(t) > 2]
     if not tokens:

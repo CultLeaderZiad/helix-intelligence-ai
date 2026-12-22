@@ -217,8 +217,9 @@ def search_record_estimate() -> int:
 
 
 def discover_record_estimate() -> int:
-    """The same for a Discover search, which reads more keyword ads."""
-    return task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + task_record_count(15)
+    """The same for a Discover search, which reads more keyword ads and looks
+    a second time, through ended ads, when the brand's page is not found."""
+    return 2 * task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + task_record_count(15)
 
 
 def page_search_record_estimate() -> int:
