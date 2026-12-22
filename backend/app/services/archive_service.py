@@ -8,7 +8,8 @@ downloading media never slows the search. Rules:
   (ARCHIVE_MEDIA_HOST_SUFFIXES), through safe_fetch (no private addresses),
   and only up to ARCHIVE_MAX_MEDIA_BYTES; otherwise ``media_status`` says why;
 * media lands where every other upload lands: private R2 when configured,
-  else the guarded local uploads directory;
+  else the guarded local uploads directory; in production without R2 nothing
+  is downloaded and ``media_status`` is ``no_storage`` (text is still kept);
 * each workspace keeps at most ARCHIVE_MAX_ENTRIES_PER_ORG entries; past the
   cap new ads are not archived (existing entries are still refreshed).
 """
@@ -65,8 +66,12 @@ async def _copy_media(job_id: str, url: Optional[str]) -> tuple[Optional[str], s
     if not media_host_allowed(url):
         return None, "not_allowed", 0
     from app.services.safe_fetch import UnsafeFetch, safe_http_get_async
-    from app.services.storage_service import store_media_bytes
+    from app.services.storage_service import is_production, r2_fully_configured, store_media_bytes
 
+    if is_production() and not r2_fully_configured():
+        # Production has no durable place for files without R2. Keep the text
+        # and skip the download; a later search retries the media.
+        return None, "no_storage", 0
     limit = int(settings.ARCHIVE_MAX_MEDIA_BYTES)
     try:
         response = await safe_http_get_async(url, timeout=30.0, max_bytes=limit + 1)
