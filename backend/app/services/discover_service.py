@@ -86,6 +86,28 @@ def loosely_related(creative, query: str) -> bool:
     return any(re.search(r"(?<![^\W_])" + re.escape(t) + r"(?![^\W_])", corpus) for t in tokens)
 
 
+# How an ad matches the search, best first. Stored in provenance (no column) and
+# used by the "best match" order; clients read the name as ``match``.
+MATCH_ADVERTISER, MATCH_HEADLINE, MATCH_MENTION = "advertiser", "headline", "mention"
+MATCH_RANK = {MATCH_ADVERTISER: 0, MATCH_HEADLINE: 1, MATCH_MENTION: 2}
+
+
+def match_level(creative, query: str, *, advertiser_mode: bool = False) -> str:
+    """Where the searched name appears: the advertiser's page name, the ad's
+    headline or landing site, or only somewhere in its text."""
+    from app.services.scraping.metapi_provider import _norm, brand_term, phrase_in
+
+    if advertiser_mode:
+        return MATCH_ADVERTISER
+    term = brand_term(query)
+    brand_name = getattr(creative, "brand_name", "") or ""
+    if phrase_in(term, brand_name) or (_norm(term) and _norm(term) == _norm(brand_name)):
+        return MATCH_ADVERTISER
+    if phrase_in(term, getattr(creative, "headline", "")) or phrase_in(term, getattr(creative, "landing_domain", "")):
+        return MATCH_HEADLINE
+    return MATCH_MENTION
+
+
 def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] = None) -> bool:
     from app.services.scraping.metapi_provider import social_term
 
@@ -98,7 +120,7 @@ def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] =
     if "." in clean_q and " " not in clean_q:
         q_dom = clean_q.split("://")[-1].split("/")[0].replace("www.", "")
         c_dom = (getattr(creative, "landing_domain", "") or "").lower()
-        if q_dom in c_dom or c_dom in q_dom:
+        if c_dom and (q_dom in c_dom or c_dom in q_dom):
             return True
 
     headline = (getattr(creative, "headline", "") or "").lower()
@@ -116,6 +138,10 @@ def _is_creative_relevant(creative, query: str, entity_profile: Optional[dict] =
             fc_clean = fc.lower().strip()
             if fc_clean and fc_clean in text_corpus and clean_q not in brand_name:
                 return False
+
+    # The brand is in the page name, headline or landing site (any script, accents ignored).
+    if match_level(creative, query) != MATCH_MENTION:
+        return True
 
     tokens = [t for t in re.findall(r"\w+", clean_q) if len(t) > 2]
     if not tokens:
@@ -957,11 +983,18 @@ async def _run_discovery_pipeline(
                 )
                 if j:
                     j.stage_label = msg
+                    # Provider time is most of the wait: move the bar slowly
+                    # from this stage's 20% toward, never past, the next one's 40%.
+                    waited = time.time() - start_time
+                    j.progress = max(j.progress or 0.2, round(0.2 + 0.18 * waited / (waited + 45), 3))
                     j.elapsed_ms = int((time.time() - start_time) * 1000)
                     await db.commit()
 
         # Execute Canonical Ad Discovery Chain (Metapi -> Adyntel -> Meta Official -> Apify)
         ad_lib_provider = AdLibraryProvider(db, str(org_id), str(user_id))
+        if work_item_id and getattr(ad_lib_provider, "metapi_provider", None) is not None:
+            # A search someone is waiting for (monitors run without a work item id here).
+            ad_lib_provider.metapi_provider.resolve_count = settings.METAPI_DISCOVER_RESOLVE_COUNT
         raw_creatives = await ad_lib_provider.search(
             query,
             max_records=15,
@@ -1170,6 +1203,10 @@ async def _run_discovery_pipeline(
 
             final_records, duplicates_skipped = group_by_concept(final_records)
             for db_creative, db_score in final_records:
+                level = match_level(db_creative, query, advertiser_mode=advertiser_mode)
+                db_creative.provenance_json = {
+                    **(db_creative.provenance_json or {}), "match": level, "match_rank": MATCH_RANK[level],
+                }
                 db.add(db_creative)
                 db.add(db_score)
                 saved_creatives += 1
@@ -1243,9 +1280,7 @@ async def _run_discovery_pipeline(
                 await db.commit()
                 if not saved_creatives:
                     await refund_zero_result_search(db, org_id, job_id)
-                from app.services.storage_service import r2_fully_configured
-
-                if saved_creatives and settings.ARCHIVE_ENABLED and r2_fully_configured():
+                if saved_creatives and settings.ARCHIVE_ENABLED:
                     # Permanent copy runs as its own work item so media
                     # downloads never hold up the search result.
                     try:

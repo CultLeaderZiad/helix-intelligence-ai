@@ -64,9 +64,11 @@ export function ResultSummary({ query, results, sort, filterCount, hiddenUnknown
           <span className="tnum font-mono text-[11px] text-text">{selectedId}</span>
         </span>
       ) : null}
-      <span className="tnum ml-auto font-mono text-[10px] text-text-faint">
-        {formatDuration(results.took_ms)}
-      </span>
+      {results.took_ms ? (
+        <span className="tnum ml-auto font-mono text-[10px] text-text-faint">
+          {formatDuration(results.took_ms)}
+        </span>
+      ) : null}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+import unicodedata
 import re
 from typing import List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
@@ -13,7 +14,12 @@ from app.core.credentials import env_secret
 logger = logging.getLogger(__name__)
 
 _PAGE_ID = re.compile(r"^\d{5,20}$")
-_NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global")
+# Asked for explicitly: a live run on 2026-12-22 without it returned almost only
+# ads started that day (small sellers), although Metapi documents this as its default.
+MOST_SEEN_FIRST = {"mode": "total_impressions", "direction": "desc"}
+
+_NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global", "com", "corp", "corporation",
+                  "company", "limited", "gmbh", "plc", "الرسمية", "الرسمي")
 
 
 _SOCIAL_HOSTS = ("facebook.com", "fb.com", "fb.me", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
@@ -111,11 +117,29 @@ def domain_term(query: str) -> Optional[str]:
     return text if "." in text and " " not in text and len(text) > 3 else None
 
 
+def fold(text: str) -> str:
+    """Lower case without accents or Arabic marks, in any script: 'Pokémon' -> 'pokemon', 'أمازون' -> 'امازون'."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").lower().replace("ة", "ه").replace("ى", "ي")
+
+
+_FOLDED_SUFFIXES = frozenset(fold(s) for s in _NAME_SUFFIXES)
+
+
 def _norm(name: str) -> str:
-    words = re.findall(r"[a-z0-9]+", (name or "").lower())
-    while words and words[-1] in _NAME_SUFFIXES:
+    words = re.findall(r"[^\W_]+", fold(name))
+    while len(words) > 1 and words[-1] in _FOLDED_SUFFIXES:
         words.pop()
     return "".join(words)
+
+
+def phrase_in(phrase: str, text: Optional[str]) -> bool:
+    """Whole-word match in any script, ignoring case, accents and punctuation between words."""
+    words = re.findall(r"[^\W_]+", fold(phrase))
+    if not words:
+        return False
+    pattern = r"(?<![^\W_])" + r"[\W_]*".join(map(re.escape, words)) + r"(?![^\W_])"
+    return bool(re.search(pattern, fold(text or "")))
 
 
 def pick_brand_page(items: list, brand: str) -> Optional[Tuple[str, str]]:
@@ -198,6 +222,8 @@ class MetapiProvider(ScraperProvider):
         self.db = db
         self.org_id = org_id
         self.user_id = user_id
+        # Keyword ads to read; None uses METAPI_RESOLVE_COUNT.
+        self.resolve_count: Optional[int] = None
         self.metapi_api_key = env_secret(
             "METAPI_API_KEY",
             "METAPI_KEY",
@@ -249,18 +275,23 @@ class MetapiProvider(ScraperProvider):
                 return self._finish(items[:max_records], self.resolved_page_name or page_id)
 
             search_query = brand_term(query)
-            resolve_count = max(int(max_records), int(getattr(settings, "METAPI_RESOLVE_COUNT", 30)))
+            base_count = max(int(max_records), int(settings.METAPI_RESOLVE_COUNT))
+            resolve_count = max(base_count, int(self.resolve_count or 0))
             # count caps what Metapi collects (and bills as records). Exact
             # phrase cuts look-alike sellers that merely share a word.
-            keyword_items = await self._run_task(
-                {
-                    "q": search_query,
-                    "count": resolve_count,
-                    **metapi_task_filters(filters, advertiser=False),
-                    "search_type": "keyword_exact_phrase",
-                },
-                progress_callback,
-            )
+            keyword_payload = {
+                "q": search_query,
+                "count": resolve_count,
+                **metapi_task_filters(filters, advertiser=False),
+                "search_type": "keyword_exact_phrase",
+                "sort_data": MOST_SEEN_FIRST,
+            }
+            keyword_items = await self._run_task(keyword_payload, progress_callback)
+            if keyword_items is None and self.records_refused and resolve_count > base_count:
+                # The larger read no longer fits this month's records; the normal one may.
+                self.records_refused = False
+                resolve_count = base_count
+                keyword_items = await self._run_task({**keyword_payload, "count": base_count}, progress_callback)
             if keyword_items is None:
                 return []
             if not keyword_items:
@@ -276,6 +307,7 @@ class MetapiProvider(ScraperProvider):
                     "count": resolve_count,
                     **metapi_task_filters(filters, advertiser=False),
                     "search_type": "keyword_unordered",
+                    "sort_data": MOST_SEEN_FIRST,
                 }
                 loose_payload.setdefault("active_status", "all")
                 loose_items = await self._run_task(loose_payload, progress_callback)
@@ -284,6 +316,23 @@ class MetapiProvider(ScraperProvider):
                 keyword_items = loose_items
 
             match = pick_brand_page(keyword_items, search_query)
+            if not match and self.resolve_count and not (filters or {}).get("active_status"):
+                # Without a status filter Metapi returns running ads only, which hides a brand
+                # whose own ads have ended. Look once through all ads for the brand's page.
+                if progress_callback:
+                    await progress_callback(0, "Looking for the brand's own page...")
+                all_items = await self._run_task(
+                    {**keyword_payload, "count": resolve_count, "active_status": "all"}, progress_callback
+                )
+                self.records_refused = False  # optional step: what was already found still counts
+                match = pick_brand_page(all_items or [], search_query)
+                known = {str(i.get("provider_id")) for i in keyword_items}
+                # Keep only pages named after the brand; ended ads that just mention it are noise.
+                keyword_items = keyword_items + [
+                    i for i in all_items or []
+                    if str(i.get("provider_id")) not in known
+                    and phrase_in(search_query, i.get("provider_page_name"))
+                ]
             if match:
                 from app.services import provider_budget
 
@@ -303,7 +352,9 @@ class MetapiProvider(ScraperProvider):
                         self.resolved_page_name = page_name
                         return self._finish(advertiser_items[:max_records], page_name)
 
-            return self._finish(keyword_items[:max_records], search_query)
+            # A Discover search ranks every ad it paid for; a monitor keeps
+            # its usual number whatever the env says, so its diff stays stable.
+            return self._finish(keyword_items if self.resolve_count else keyword_items[:max_records], search_query)
 
         except Exception as e:
             logger.error(f"Metapi API request failed: {e}")

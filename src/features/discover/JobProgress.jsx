@@ -28,6 +28,7 @@ export function JobProgress({ job, query, onCancel = null, onRetry = null, cance
       </div>
       <p className="truncate text-text-muted">$ query &quot;{query?.trim() || "*"}&quot;</p>
       {active && stageLabel && <p className="text-text-muted">{job.status === "queued" ? copy.statusQueued : stageLabel}</p>}
+      {active && !isCancelling && !cancelError && <p className="text-text-faint">{copy.usualWait}</p>}
       {active && progress !== null && <div role="progressbar" aria-label={status} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="h-0.5 bg-surface-3"><div className="h-full bg-accent" style={{ width: `${progress * 100}%` }} /></div>}
       {done && typeof job.records_found === "number" && <p>{formatInt(job.records_found)} {copy.recordsFound}</p>}
       {failed && <p className="text-danger">{lang === "ar" ? copy.failed : job.error || copy.failed}</p>}

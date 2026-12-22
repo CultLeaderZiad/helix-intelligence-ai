@@ -29,6 +29,7 @@ def provenance_fields(c) -> dict:
         # "Monitor this brand" (W9-2).
         "page_id": page_id if page_id.isdigit() else None,
         "concept_id": concept if isinstance(concept, str) else None,
+        "match": prov.get("match") if prov.get("match") in ("advertiser", "headline", "mention") else None,
     }
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ logger = logging.getLogger(__name__)
 # measured performance; impressions_desc uses Meta's reported upper bound and
 # is null for every other source. Nulls always sort last; id breaks ties.
 CREATIVE_SORTS = {
+    # Closest to the search first (provenance match_rank); old rows have no rank.
+    "best_match": lambda: Creative.provenance_json["match_rank"].as_integer().asc().nulls_last(),
     "days_active_desc": lambda: Creative.days_active.desc().nulls_last(),
     "first_seen_desc": lambda: Creative.first_seen.desc().nulls_last(),
     "composite_desc": lambda: CreativeScore.composite.desc().nulls_last(),
@@ -105,6 +108,8 @@ async def list_creatives(
     if filters:
         query = query.where(*filters)
     ordering = [CREATIVE_SORTS[sort]()] if sort else []
+    if sort == "best_match":
+        ordering.append(CREATIVE_SORTS["days_active_desc"]())
     query = query.order_by(*ordering, Creative.id).offset(offset).limit(page_size)
     
     result = await db.execute(query)

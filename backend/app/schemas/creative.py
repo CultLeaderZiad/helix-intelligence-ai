@@ -60,6 +60,9 @@ class Creative(BaseModel):
     concept_id: Optional[str] = None
     # Advertiser page id when the provider returned one (W9-2 "Monitor this brand").
     page_id: Optional[str] = None
+    # Where the searched name appears: "advertiser" (page name), "headline"
+    # (headline or landing site) or "mention" (ad text only). None on old rows.
+    match: Optional[str] = None
     # Saved-ads list only (W9-2): the caller's tags and notes on this ad.
     tags: List[str] = []
     notes: List[SavedAdNote] = []

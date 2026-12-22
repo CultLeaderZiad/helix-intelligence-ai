@@ -45,6 +45,7 @@ export function SearchQueryBar({
   }
 
   const sortOptions = [
+    { value: "best_match", label: t("sortBestMatch", "Best match") },
     { value: "days_active_desc", label: t("sortDays", "Days active") },
     { value: "first_seen_desc", label: t("sortNewest", "Newest") },
     { value: "composite_desc", label: t("sortComposite", "Text rubric (0–10)") },

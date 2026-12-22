@@ -94,7 +94,7 @@ export function DiscoverPage() {
       return "en"
     }
   })
-  const [sort, setSort] = useState("days_active_desc")
+  const [sort, setSort] = useState("best_match")
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS)
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -300,6 +300,7 @@ export function DiscoverPage() {
     took_ms: latestSearch.tookMs || 0,
     page: 1,
   } : null)
+  const elapsedMs = results?.took_ms || job?.elapsed_ms || null
   const displayJob = job || (phase === PHASE.IDLE && latestSearch?.entity_profile ? {
     job_id: latestSearch.jobId,
     entity_profile: latestSearch.entity_profile,
@@ -378,9 +379,7 @@ export function DiscoverPage() {
         trail={[copy.discovery, copy.liveSearch, query ? `"${query}"` : null].filter(Boolean)}
         meta={
           phase === PHASE.READY && results
-            ? `${formatInt(results?.total ?? 0)} records · ${formatDuration(
-                results?.took_ms ?? 0,
-              )}`
+            ? `${formatInt(results?.total ?? 0)} records${elapsedMs ? ` · ${formatDuration(elapsedMs)}` : ""}`
             : displayResults && phase === PHASE.IDLE
             ? `${formatInt(displayResults.total)} records (saved)`
             : null

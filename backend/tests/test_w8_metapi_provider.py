@@ -93,7 +93,8 @@ async def test_a_brand_query_loads_the_brands_own_page(monkeypatch):
     provider = _provider()
     ads = await provider.search("nike.com", max_records=15)
 
-    assert posted[0] == {"q": "nike", "country": "ALL", "count": settings.METAPI_RESOLVE_COUNT, "search_type": "keyword_exact_phrase"}
+    assert posted[0] == {"q": "nike", "country": "ALL", "count": settings.METAPI_RESOLVE_COUNT, "search_type": "keyword_exact_phrase",
+                         "sort_data": {"mode": "total_impressions", "direction": "desc"}}
     assert posted[1] == {"advertiser_id": "222222", "count": 15}
     assert reserved == ["Metapi advertiser"]
     assert provider.last_mode == "advertiser" and provider.resolved_page_name == "Nike"
