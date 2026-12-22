@@ -14,6 +14,10 @@ from app.core.credentials import env_secret
 logger = logging.getLogger(__name__)
 
 _PAGE_ID = re.compile(r"^\d{5,20}$")
+# Asked for explicitly: a live run on 2026-12-22 without it returned almost only
+# ads started that day (small sellers), although Metapi documents this as its default.
+MOST_SEEN_FIRST = {"mode": "total_impressions", "direction": "desc"}
+
 _NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global", "com", "corp", "corporation",
                   "company", "limited", "gmbh", "plc", "الرسمية", "الرسمي")
 
@@ -280,6 +284,7 @@ class MetapiProvider(ScraperProvider):
                 "count": resolve_count,
                 **metapi_task_filters(filters, advertiser=False),
                 "search_type": "keyword_exact_phrase",
+                "sort_data": MOST_SEEN_FIRST,
             }
             keyword_items = await self._run_task(keyword_payload, progress_callback)
             if keyword_items is None and self.records_refused and resolve_count > base_count:
@@ -302,6 +307,7 @@ class MetapiProvider(ScraperProvider):
                     "count": resolve_count,
                     **metapi_task_filters(filters, advertiser=False),
                     "search_type": "keyword_unordered",
+                    "sort_data": MOST_SEEN_FIRST,
                 }
                 loose_payload.setdefault("active_status", "all")
                 loose_items = await self._run_task(loose_payload, progress_callback)
