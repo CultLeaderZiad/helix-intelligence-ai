@@ -330,6 +330,10 @@ class Settings(BaseSettings):
     # Ads a brand keyword search collects to find the brand's own advertiser
     # page before loading that page's ads (billed as Metapi records).
     METAPI_RESOLVE_COUNT: int = max(15, int(os.getenv("METAPI_RESOLVE_COUNT", "15")))
+    # The same step for a Discover search a person runs: more ads to rank, so
+    # the brand's own pages are less likely to be missed. Monitors keep the
+    # smaller count above because they repeat on a schedule.
+    METAPI_DISCOVER_RESOLVE_COUNT: int = max(15, int(os.getenv("METAPI_DISCOVER_RESOLVE_COUNT", "30")))
     # Metapi bills records (ads returned). Each task reserves its `count`
     # against this per-calendar-month (UTC) budget before it is created.
     # Defaults sized for Metapi Free (3,000/month). Set it to the plan's

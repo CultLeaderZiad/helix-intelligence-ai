@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { useW8Copy } from "@/i18n/w8Product"
 import { Tag } from "@/components/ui/Tag"
@@ -16,6 +17,28 @@ const PLATFORM_LABEL = {
   youtube: "YouTube",
   linkedin: "LinkedIn",
   reddit: "Reddit",
+}
+
+/** Small ad image. Meta's image links expire, so a failed load falls back to the format. */
+function AdThumb({ ad }) {
+  const src = ad.thumbnail_url || (ad.format === "image" ? ad.media_url : null)
+  const [failedSrc, setFailedSrc] = useState(null)
+  return (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-surface-3">
+      {src && failedSrc !== src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(src)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span className="label-mono text-[9px]">{ad.format || "ad"}</span>
+      )}
+    </span>
+  )
 }
 
 /**
@@ -46,7 +69,7 @@ export function ResultsTable({ items, selectedId, onSelect, footer = null }) {
             <th scope="col" className="label-mono px-3 py-2 font-normal">
               Creative
             </th>
-            <th scope="col" className="label-mono w-[104px] px-2 py-2 font-normal">
+            <th scope="col" className="label-mono w-[136px] px-2 py-2 font-normal">
               Brand
             </th>
             <th scope="col" className="label-mono w-[72px] px-2 py-2 font-normal">
@@ -94,6 +117,7 @@ export function ResultsTable({ items, selectedId, onSelect, footer = null }) {
                     {active ? (
                       <span className="h-3 w-0.5 shrink-0 bg-accent" aria-hidden="true" />
                     ) : null}
+                    <AdThumb ad={c} />
                     <div className="min-w-0">
                       <p className="truncate text-[13px] text-text">{c.headline}</p>
                       <p className="truncate text-[11px] text-text-faint">
@@ -109,6 +133,11 @@ export function ResultsTable({ items, selectedId, onSelect, footer = null }) {
                   <span className="block truncate text-xs text-text-muted">
                     {c.brand_name || "Unknown"}
                   </span>
+                  {c.match === "advertiser" || c.match === "mention" ? (
+                    <span className="block truncate text-[10px] text-text-faint">
+                      {c.match === "advertiser" ? w8.matchAdvertiser : w8.matchMention}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-2 py-2">
                   <div className="flex flex-wrap items-center gap-1">

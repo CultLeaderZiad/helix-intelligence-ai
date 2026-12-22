@@ -33,6 +33,7 @@ export const SPEND_BANDS = [
 ]
 
 export const SORT_OPTIONS = [
+  { value: "best_match", label: "Best match" },
   { value: "days_active_desc", label: "Days active" },
   { value: "first_seen_desc", label: "Newest" },
   { value: "composite_desc", label: "Text rubric (0–10)" },

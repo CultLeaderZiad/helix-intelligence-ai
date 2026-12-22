@@ -122,7 +122,7 @@ async def test_workspace_record_cap_refuses_and_rolls_back_both_counters(monkeyp
         assert global_used == 30  # the refused reservation did not count globally either
         assert usage["records_used_this_month"] == 30 and usage["records_cap_this_month"] == 36
         assert usage["records_remaining_this_month"] == 6 and usage["records_warning"] is True
-        assert usage["records_estimates"]["discover_search"] == provider_budget.search_record_estimate()
+        assert usage["records_estimates"]["discover_search"] == provider_budget.discover_record_estimate()
         refusal = await provider_budget.record_refusal(db, org.id, provider)
         assert refusal == provider_budget.WORKSPACE_RECORD_BUDGET
         assert provider_budget.record_refusal_detail(refusal)["code"] == "workspace_record_budget_reached"

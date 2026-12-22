@@ -198,6 +198,8 @@ class MetapiProvider(ScraperProvider):
         self.db = db
         self.org_id = org_id
         self.user_id = user_id
+        # Keyword ads to read; None uses METAPI_RESOLVE_COUNT.
+        self.resolve_count: Optional[int] = None
         self.metapi_api_key = env_secret(
             "METAPI_API_KEY",
             "METAPI_KEY",
@@ -249,18 +251,22 @@ class MetapiProvider(ScraperProvider):
                 return self._finish(items[:max_records], self.resolved_page_name or page_id)
 
             search_query = brand_term(query)
-            resolve_count = max(int(max_records), int(getattr(settings, "METAPI_RESOLVE_COUNT", 30)))
+            base_count = max(int(max_records), int(settings.METAPI_RESOLVE_COUNT))
+            resolve_count = max(base_count, int(self.resolve_count or 0))
             # count caps what Metapi collects (and bills as records). Exact
             # phrase cuts look-alike sellers that merely share a word.
-            keyword_items = await self._run_task(
-                {
-                    "q": search_query,
-                    "count": resolve_count,
-                    **metapi_task_filters(filters, advertiser=False),
-                    "search_type": "keyword_exact_phrase",
-                },
-                progress_callback,
-            )
+            keyword_payload = {
+                "q": search_query,
+                "count": resolve_count,
+                **metapi_task_filters(filters, advertiser=False),
+                "search_type": "keyword_exact_phrase",
+            }
+            keyword_items = await self._run_task(keyword_payload, progress_callback)
+            if keyword_items is None and self.records_refused and resolve_count > base_count:
+                # The larger read no longer fits this month's records; the normal one may.
+                self.records_refused = False
+                resolve_count = base_count
+                keyword_items = await self._run_task({**keyword_payload, "count": base_count}, progress_callback)
             if keyword_items is None:
                 return []
             if not keyword_items:
@@ -303,7 +309,8 @@ class MetapiProvider(ScraperProvider):
                         self.resolved_page_name = page_name
                         return self._finish(advertiser_items[:max_records], page_name)
 
-            return self._finish(keyword_items[:max_records], search_query)
+            # These records are already paid for: keep them all, the caller ranks them.
+            return self._finish(keyword_items[:resolve_count], search_query)
 
         except Exception as e:
             logger.error(f"Metapi API request failed: {e}")

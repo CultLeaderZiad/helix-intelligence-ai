@@ -211,9 +211,14 @@ RUNS_PER_MONTH = {"every_6h": 124, "every_12h": 62, "daily": 31, "weekly": 5}
 
 
 def search_record_estimate() -> int:
-    """Worst-case records one Discover search (or monitor run) reserves: the
-    keyword step plus the page step, each clamped like the real tasks."""
+    """Worst-case records one monitor run reserves: the keyword step plus the
+    page step, each clamped like the real tasks."""
     return task_record_count(settings.METAPI_RESOLVE_COUNT) + task_record_count(15)
+
+
+def discover_record_estimate() -> int:
+    """The same for a Discover search, which reads more keyword ads."""
+    return task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + task_record_count(15)
 
 
 def page_search_record_estimate() -> int:
@@ -292,7 +297,7 @@ async def record_usage(db, org_id: Optional[str], provider: str = "metapi") -> d
         "records_remaining_this_month": max(0, cap - used),
         "records_warning": cap <= 0 or used >= 0.8 * cap,
         "records_estimates": {
-            "discover_search": search_record_estimate(),
+            "discover_search": discover_record_estimate(),
             "monitor_run": search_record_estimate(),
             "monitor_month": {c: monitor_month_estimate(c) for c in RUNS_PER_MONTH},
         },
