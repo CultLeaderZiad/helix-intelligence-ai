@@ -175,3 +175,11 @@ def test_discover_estimate_counts_the_larger_read():
     assert provider_budget.discover_record_estimate() == (
         provider_budget.task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + provider_budget.task_record_count(15)
     )
+
+
+@pytest.mark.asyncio
+async def test_a_monitor_keeps_its_usual_number_of_ads_whatever_the_env_says(metapi, monkeypatch):
+    provider, posted = metapi
+    monkeypatch.setattr(settings, "METAPI_RESOLVE_COUNT", 30)
+    assert len(await provider.search("real madrid", max_records=15)) == 15
+    assert [p["count"] for p in posted] == [30]

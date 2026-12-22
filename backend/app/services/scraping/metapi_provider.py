@@ -309,8 +309,9 @@ class MetapiProvider(ScraperProvider):
                         self.resolved_page_name = page_name
                         return self._finish(advertiser_items[:max_records], page_name)
 
-            # These records are already paid for: keep them all, the caller ranks them.
-            return self._finish(keyword_items[:resolve_count], search_query)
+            # A Discover search ranks every ad it paid for; a monitor keeps
+            # its usual number whatever the env says, so its diff stays stable.
+            return self._finish(keyword_items[:resolve_count if self.resolve_count else int(max_records)], search_query)
 
         except Exception as e:
             logger.error(f"Metapi API request failed: {e}")
