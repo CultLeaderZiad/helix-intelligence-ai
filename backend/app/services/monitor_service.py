@@ -24,6 +24,7 @@ import asyncio
 import datetime
 import logging
 import traceback
+import uuid
 
 from fastapi import HTTPException
 from sqlalchemy import select, text, func
@@ -467,6 +468,39 @@ async def claim_due_monitors(db: AsyncSession, limit: int) -> List[Dict[str, str
     return rows
 
 
+async def _enqueue_run(db: AsyncSession, *, monitor_id: str, org_id: str, user_id: Optional[str]) -> None:
+    """Queue one run of a monitor.
+
+    Every run needs its own idempotency key: with the default key
+    (``monitor:<id>``) the first finished work item was returned forever and no
+    later run was ever queued. A run that is still waiting or working is
+    reused, so a double click or an overlapping tick does not queue two.
+    """
+    from app.models.work_item import WorkItem
+    from app.services.work_outbox import LEASED, QUEUED, RUNNING, enqueue_work
+
+    active = await db.scalar(
+        select(func.count(WorkItem.id)).where(
+            WorkItem.org_id == org_id,
+            WorkItem.kind == "monitor",
+            WorkItem.job_id == monitor_id,
+            WorkItem.status.in_((QUEUED, LEASED, RUNNING)),
+        )
+    )
+    if active:
+        logger.info("monitor %s already has a pending run", monitor_id)
+        return
+    await enqueue_work(
+        db,
+        kind="monitor",
+        job_id=monitor_id,
+        org_id=org_id,
+        user_id=user_id,
+        payload={"monitor_id": monitor_id},
+        idempotency_key=f"monitor:{monitor_id}:{uuid.uuid4().hex}",
+    )
+
+
 async def tick(max_monitors: Optional[int] = None) -> Dict[str, Any]:
     """Dispatch due monitors and return immediately.
 
@@ -490,20 +524,15 @@ async def tick(max_monitors: Optional[int] = None) -> Dict[str, Any]:
         await apply_monitor_claim_context(db)
         claimed = await claim_due_monitors(db, limit)
 
-    from app.services.work_outbox import enqueue_work, inline_execution_enabled
+    from app.services.work_outbox import inline_execution_enabled
     monitor_ids = [row["id"] for row in claimed]
     for row in claimed:
         monitor_id = row["id"]
         with tenant_scope([row["org_id"]], row.get("user_id") or "", platform_admin=False, enforce=True):
             async with async_session_maker() as db:
                 try:
-                    await enqueue_work(
-                        db,
-                        kind="monitor",
-                        job_id=monitor_id,
-                        org_id=row["org_id"],
-                        user_id=row.get("user_id"),
-                        payload={"monitor_id": monitor_id},
+                    await _enqueue_run(
+                        db, monitor_id=monitor_id, org_id=row["org_id"], user_id=row.get("user_id")
                     )
                 except Exception:
                     logger.exception("monitor work item was not enqueued for %s", monitor_id)
@@ -534,16 +563,9 @@ async def run_now(db: AsyncSession, monitor_id: str, org_id: str) -> Dict[str, A
     monitor.next_run_at = _utcnow() + _interval(monitor.cadence)
     await db.commit()
 
-    from app.services.work_outbox import enqueue_work, inline_execution_enabled
+    from app.services.work_outbox import inline_execution_enabled
     try:
-        await enqueue_work(
-            db,
-            kind="monitor",
-            job_id=monitor.id,
-            org_id=monitor.org_id,
-            user_id=monitor.user_id,
-            payload={"monitor_id": monitor.id},
-        )
+        await _enqueue_run(db, monitor_id=monitor.id, org_id=monitor.org_id, user_id=monitor.user_id)
     except Exception:
         logger.exception("monitor work item was not enqueued for %s", monitor.id)
     if inline_execution_enabled():
