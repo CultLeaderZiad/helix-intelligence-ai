@@ -10,6 +10,7 @@ import { ResultsTable } from "@/features/discover/ResultsTable"
 import { CreativeDetailPanel } from "@/features/discover/CreativeDetailPanel"
 import { Button } from "@/components/ui/Button"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { PagePicker } from "@/features/discover/PagePicker"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States"
 import { PHASE, isServiceRestart, useDiscoverySearch } from "@/hooks/useDiscoverySearch"
 import { useIsBelowLg } from "@/hooks/useMediaQuery"
@@ -458,6 +459,18 @@ export function DiscoverPage() {
         />
       ) : null}
 
+      {phase === PHASE.READY ? (
+        <PagePicker
+          pages={job?.page_candidates}
+          disabled={isBusy}
+          onPick={(page) => {
+            setQuery(page.page_id)
+            setAppliedFilters(draftFilters)
+            submit({ query: page.page_id, filters: draftFilters, sort, query_language: queryLanguage })
+          }}
+        />
+      ) : null}
+
       <div className="flex lg:min-h-0 lg:flex-1">
         {/* Below lg the rail is an overlay so the table keeps full width. */}
         {filtersOpen && !isBelowLg ? (
@@ -640,7 +653,9 @@ export function DiscoverPage() {
                   }
                   description={
                     scrapedNothing
-                      ? displayJob?.stage_label && displayJob?.stage !== "complete"
+                      ? displayJob?.stage === "zero_results"
+                        ? w8.noAdsFound(displayJob.query || query)
+                        : displayJob?.stage_label && displayJob?.stage !== "complete"
                         ? displayJob.stage_label
                         : "The ad libraries had no active ads for this query. Try the company domain or a broader keyword, then run the search again."
                       : t("noMatchesDesc")

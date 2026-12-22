@@ -218,7 +218,9 @@ def search_record_estimate() -> int:
 
 def discover_record_estimate() -> int:
     """The same for a Discover search, which reads more keyword ads and looks
-    a second time, through ended ads, when the brand's page is not found."""
+    a second time, through ended ads, when the brand's page is not found. A
+    website whose own Facebook page id has no ads adds one empty page task,
+    which is settled back to zero."""
     return 2 * task_record_count(settings.METAPI_DISCOVER_RESOLVE_COUNT) + task_record_count(15)
 
 
@@ -303,6 +305,30 @@ async def record_usage(db, org_id: Optional[str], provider: str = "metapi") -> d
             "monitor_month": {c: monitor_month_estimate(c) for c in RUNS_PER_MONTH},
         },
     }
+
+
+async def settle_provider_records(provider: str, reserved: int, returned: int, org_id: Optional[str] = None) -> None:
+    """Correct a finished task's reservation to the ads it returned. Never raises.
+
+    The workspace pays for the ads it got, so a search that finds nothing costs
+    none of its monthly allowance. The platform total guards real money and is
+    only ever corrected upward: Metapi can return more than it was asked for.
+    """
+    delta = int(returned) - int(reserved)
+    if not delta:
+        return
+    from app.db.session import async_session_maker
+
+    try:
+        async with async_session_maker() as db:
+            if delta > 0:
+                await db.execute(_RECORDS_SQL, {"provider": provider, "n": delta})
+            workspace = _org(org_id)
+            if workspace:
+                await db.execute(_WORKSPACE_RECORDS_SQL, {"org_id": workspace, "n": delta})
+            await db.commit()
+    except Exception as exc:  # the reservation stands, which is the safe side
+        logger.warning("Could not settle %s records: %s", provider, exc)
 
 
 async def record_refusal(db, org_id: Optional[str], provider: str = "metapi") -> Optional[str]:
