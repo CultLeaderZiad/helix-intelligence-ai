@@ -43,6 +43,14 @@ def test_every_request_is_a_free_endpoint_with_a_zero_price_limit():
         assert set(request["input"]) == ({"queryParams"} if channel == "web" else {"body"})
 
 
+async def test_x_gets_longer_because_it_answers_slowly(on, monkeypatch):
+    calls = _provider(monkeypatch, body=_done({"posts": [], "videos": []}))
+    await social._call("x", "acme")
+    await social._call("tiktok", "acme")
+    x_wait, tiktok_wait = (call[2]["timeout"] for call in calls)
+    assert x_wait > 28 > tiktok_wait
+
+
 def test_without_a_key_the_agent_has_no_social_tool(monkeypatch):
     monkeypatch.setattr(settings, "MONID_API_KEY", "")
     assert "search_social" not in agent_service.available_tools()

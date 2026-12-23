@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 OPERATION = "social_search"
 RUN_URL = "https://api.monid.ai/v1/run"
 ALLOWED_HOSTS = {"api.monid.ai"}
+# The provider reports a 21s median and 28s p95 for X, so it gets longer than the rest.
 TIMEOUT_S = 20.0
+X_TIMEOUT_S = 35.0
 MAX_ITEMS = 8
 
 # channel -> (provider, endpoint, list key in the output)
@@ -99,7 +101,7 @@ async def _call(channel: str, query: str) -> List[Dict[str, Any]]:
 
     try:
         response = await safe_request_async(
-            "POST", RUN_URL, timeout=TIMEOUT_S, max_redirects=0, allowed_hosts=ALLOWED_HOSTS,
+            "POST", RUN_URL, timeout=X_TIMEOUT_S if channel == "x" else TIMEOUT_S, max_redirects=0, allowed_hosts=ALLOWED_HOSTS,
             headers={"Authorization": f"Bearer {settings.MONID_API_KEY}"}, json=build_request(channel, query))
         data = response.json()
     except Exception as exc:
