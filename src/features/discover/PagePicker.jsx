@@ -1,5 +1,17 @@
 import { useW8Copy } from "@/i18n/w8Product"
+import { useLanguage } from "@/context/LanguageContext"
 import { Button } from "@/components/ui/Button"
+
+/** Says that an Arabic search also ran in English, and with which words. */
+export function AlsoSearched({ text }) {
+  const { lang } = useLanguage()
+  if (!text) return null
+  return (
+    <p role="status" className="border-b border-border px-4 py-2 text-xs text-text-muted">
+      {lang === "ar" ? "بحثنا أيضاً بالإنجليزية عن" : "Also searched in English for"} <bdi className="font-semibold text-text">{text}</bdi>
+    </p>
+  )
+}
 
 /** The advertiser pages seen in the results. Picking one searches exactly that page. */
 export function PagePicker({ pages, disabled = false, onPick }) {

@@ -151,6 +151,19 @@ const adminService = {
     })
   },
 
+  /** null = back to the default. */
+  setUserSocialLimit(userId, limit) {
+    return request(`/admin/users/${userId}/social-limit`, { method: "POST", body: { limit } })
+  },
+
+  getSocialSearch() {
+    return request("/admin/social-search")
+  },
+
+  setSocialSearch(enabled) {
+    return request("/admin/social-search", { method: "POST", body: { enabled } })
+  },
+
   impersonateUser(userId) {
     return request(`/admin/users/${userId}/impersonate`, {
       method: "POST",

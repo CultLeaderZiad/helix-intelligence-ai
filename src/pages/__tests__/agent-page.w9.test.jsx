@@ -10,7 +10,7 @@ const renderPage = () => render(<LanguageProvider><MemoryRouter><AgentPage /></M
 
 const SEARCH = { type: "search", id: "gym shoes", label: "gym shoes", hint: "Search · 12 ads · 2026-11-20" }
 const DRAFT = { type: "draft", id: "d1", label: "Ramadan plan", hint: "Draft · رمضان عروض" }
-const ANSWER = { answer: "Acme pushes discounts.", citations: [], proposals: [], assistant: "Cyreax Nova Flash", references_used: [] }
+const ANSWER = { answer: "Acme pushes discounts.", citations: [], proposals: [], assistant: "Cyreax", references_used: [] }
 
 // The page also has the draft form's text boxes, so the prompt box is found by its slot.
 function textbox() {
@@ -38,10 +38,10 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("Ask Helix prompt box", () => {
-  it("shows the assistant name in the model picker and the real usage", async () => {
+  it("shows the assistant name and the real usage", async () => {
     renderPage()
-    expect(ASSISTANT_NAME).toBe("Cyreax Nova Flash")
-    expect(screen.getByRole("button", { name: "Model: Cyreax Nova Flash" })).toBeTruthy()
+    expect(ASSISTANT_NAME).toBe("Cyreax")
+    expect(screen.getByText("Cyreax")).toBeTruthy()
     expect(await screen.findByText("1 of 5 questions used today · 0 of 3 generations used today")).toBeTruthy()
   })
 
@@ -70,7 +70,17 @@ describe("Ask Helix prompt box", () => {
     expect(options.references).toEqual([{ type: "draft", id: "d1", label: "Ramadan plan" }])
     expect(options.effort).toBe("quick")   // a tap sends at the first effort
     expect(await screen.findByText("Acme pushes discounts.")).toBeTruthy()
-    expect(screen.getByText(/Cyreax Nova Flash · Check important facts/)).toBeTruthy()
+    expect(screen.getByText(/Cyreax · Check important facts/)).toBeTruthy()
+  })
+
+  it("a tap sends at the effort picked in the box", async () => {
+    const ask = vi.spyOn(agentService, "ask").mockResolvedValue(ANSWER)
+    renderPage()
+    fireEvent.click(screen.getByRole("radio", { name: "Think deeply" }))
+    typeInto("hello")
+    fireEvent.click(screen.getByRole("button", { name: "Send, hold to think harder" }))
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1))
+    expect(ask.mock.calls[0][3].effort).toBe("deep")
   })
 
   it("a quick-start window attaches the user's latest search and asks at once", async () => {
@@ -139,6 +149,23 @@ describe("mention detection and copy", () => {
     expect(mentionAt("@", 1)).toEqual({ query: "", start: 0, end: 1 })
     expect(mentionAt("mail me at a@b.com", 18)).toBeNull()
     expect(mentionAt("hello @gy world", 15)).toBeNull()
+  })
+
+  it("offers social search only when the server has it, and links the posts it cites", async () => {
+    const label = AGENT_COPY.en.shortcuts.social.label
+    const first = renderPage()
+    await screen.findByText(/questions used today/)
+    expect(screen.queryByText(label)).toBeNull()
+    first.unmount()
+    vi.mocked(agentService.limits).mockResolvedValue({ messages_used: 0, messages_per_day: 5, generations_used: 0, generations_per_day: 3, social_used: 1, social_per_day: 10 })
+    vi.spyOn(agentService, "ask").mockResolvedValue({ ...ANSWER, citations: [
+      { type: "post", id: "p1", url: "https://www.tiktok.com/@fan/video/1", label: "tiktok · fan" }, { type: "post", id: "p2", url: "javascript:alert(1)" }] })
+    renderPage()
+    fireEvent.click(await screen.findByText(label))
+    const link = await screen.findByRole("link", { name: "tiktok · fan" })
+    expect(link.getAttribute("href")).toBe("https://www.tiktok.com/@fan/video/1")
+    expect(screen.queryByRole("link", { name: /p2/ })).toBeNull()
+    expect(screen.getByText(/1 of 10 social searches used today/)).toBeTruthy()
   })
 
   it("has Arabic copy for every key, shortcut and mention type", () => {

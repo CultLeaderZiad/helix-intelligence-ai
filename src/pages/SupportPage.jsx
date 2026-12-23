@@ -1,4 +1,5 @@
 import React, { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { MessageSquare, Plus, CheckCircle2, Clock, AlertCircle, Send, User, Shield, Sparkles, Bug } from "lucide-react"
 import { useLanguage } from "@/context/LanguageContext"
 import { SupportFeedbackModal } from "../components/SupportFeedbackModal"
@@ -12,6 +13,7 @@ export function SupportPage() {
   const { lang, t } = useLanguage()
   const words = w5Support[lang] || w5Support.en
   const text = (key) => t(key, words[key] || w5Support.en[key] || key)
+  const [params] = useSearchParams()
   const {
     tickets,
     selectedTicket,
@@ -23,7 +25,7 @@ export function SupportPage() {
     refreshTickets,
     selectTicket,
     sendReply,
-  } = useSupport()
+  } = useSupport(params.get("ticket_id"))
   const [replyMessage, setReplyMessage] = useState("")
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [localError, setLocalError] = useState("")
@@ -117,7 +119,7 @@ export function SupportPage() {
                   <button
                     key={t.id}
                     onClick={() => { setLocalError(""); selectTicket(t.id) }}
-                    className={`w-full p-3.5 rounded-xl border text-left transition-all ${
+                    className={`w-full p-3.5 rounded-xl border text-start transition-all ${
                       isSelected
                         ? "bg-slate-800/90 border-teal-500/50 shadow-md ring-1 ring-teal-500/20"
                         : "bg-slate-900/40 border-slate-800/60 hover:bg-slate-800/50 hover:border-slate-700"
@@ -208,8 +210,8 @@ export function SupportPage() {
                     key={reply.id}
                     className={`p-4 rounded-xl border space-y-2 ${
                       reply.is_admin
-                        ? "bg-indigo-950/20 border-indigo-500/30 ml-4 ring-1 ring-indigo-500/10"
-                        : "bg-slate-800/40 border-slate-800 mr-4"
+                        ? "bg-indigo-950/20 border-indigo-500/30 ms-4 ring-1 ring-indigo-500/10"
+                        : "bg-slate-800/40 border-slate-800 me-4"
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">
@@ -266,6 +268,7 @@ export function SupportPage() {
         onClose={() => setIsModalOpen(false)}
         onSuccess={(ticket) => {
           void refreshTickets()
+          if (ticket?.id) selectTicket(ticket.id)
           const id = ticket?.id ? `#${String(ticket.id).slice(0, 8)}` : ""
           showToast(id ? text("ticketCreated").replace("{id}", id) : text("ticketSubmitted"))
         }}

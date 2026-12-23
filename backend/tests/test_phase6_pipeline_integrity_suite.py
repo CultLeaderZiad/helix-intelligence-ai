@@ -169,6 +169,35 @@ async def test_support_ticket_batching_and_pagination():
 
 
 @pytest.mark.asyncio
+async def test_a_ticket_conversation_from_opening_to_reopening():
+    """A user (even with two workspaces) opens a ticket, staff answer and resolve it, and a new reply reopens it."""
+    from sqlalchemy import select
+    from app.models.notification import Notification
+    from app.services.support_service import add_reply, create_ticket, get_ticket_details, update_ticket_status
+
+    async with worker_session_maker() as db:
+        tag = uuid.uuid4().hex[:8]
+        admin = User(id=f"adm_{tag}", email=f"adm_{tag}@example.com", password_hash="pw", role="admin")
+        user = User(id=f"usr_{tag}", email=f"usr_{tag}@example.com", password_hash="pw", role="member")
+        db.add_all([admin, user])
+        await db.commit()
+        db.add_all([Organization(id=f"org{n}_{tag}", name="Org", owner_id=user.id, plan="pro", credit_balance=0.0) for n in (1, 2)])
+        await db.commit()
+
+        ticket = await create_ticket(db, user, "bug", "Search is empty", "No ads for my brand")
+        await add_reply(db, ticket.id, admin, "Looking into it")
+        assert (await get_ticket_details(db, ticket.id, user))["status"] == "in_progress"
+        await update_ticket_status(db, ticket.id, "resolved", actor=admin)
+        await add_reply(db, ticket.id, user, "Still empty")
+        details = await get_ticket_details(db, ticket.id, user)
+        assert details["status"] == "open" and [r["is_admin"] for r in details["replies"]] == [True, False]
+
+        links = dict((await db.execute(select(Notification.user_id, Notification.link).where(
+            Notification.user_id.in_([admin.id, user.id])))).all())
+        assert links == {admin.id: f"/admin/support?ticket_id={ticket.id}", user.id: f"/support?ticket_id={ticket.id}"}
+
+
+@pytest.mark.asyncio
 async def test_discovery_provider_outage_and_refund():
     """F29 & F54: Provider outages mark discover jobs failed with provider_outage and refund credits."""
     from app.services.discover_service import _run_discovery_pipeline, DISCOVER_SEARCH_CREDIT_COST

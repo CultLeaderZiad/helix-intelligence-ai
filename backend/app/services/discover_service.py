@@ -189,16 +189,18 @@ from app.services.query_bounds import pagination_bounds
 from app.services.discovery_cache import discovery_cache_identity
 
 
-def _with_page_candidates(entity_profile: Optional[dict], pages: Optional[list]) -> Optional[dict]:
+def _with_page_candidates(entity_profile: Optional[dict], pages: Optional[list], also_searched: Optional[str] = None) -> Optional[dict]:
     """Stored inside the job's JSON column (no migration); _job_response returns it as its own field."""
-    return {**(entity_profile or {}), "page_candidates": pages} if pages else entity_profile
+    extra = {k: v for k, v in (("page_candidates", pages), ("also_searched", also_searched)) if v}
+    return {**(entity_profile or {}), **extra} if extra else entity_profile
 
 
 def _job_response(job: ScrapeJob) -> Job:
     profile = getattr(job, "entity_profile", None)
     pages = profile.get("page_candidates") if isinstance(profile, dict) else None
-    if pages is not None:
-        profile = {k: v for k, v in profile.items() if k != "page_candidates"} or None
+    also_searched = profile.get("also_searched") if isinstance(profile, dict) else None
+    if pages is not None or also_searched is not None:
+        profile = {k: v for k, v in profile.items() if k not in ("page_candidates", "also_searched")} or None
     # Job rows are nullable at the model level; the response schema is not.
     # Coalesce so a legacy/partial row serializes instead of 500ing.
     return Job(
@@ -219,6 +221,7 @@ def _job_response(job: ScrapeJob) -> Job:
         failure_kind=job.failure_kind,
         entity_profile=profile,
         page_candidates=pages or [],
+        also_searched=also_searched,
     )
 
 
@@ -506,7 +509,11 @@ async def trigger_search(
         feature_name="discover",
         lock_row=False,
     )
-    scrape_query = await translate_search_query(clean_query, search_params.query_language or "en", org_id=org.id)
+    # An Arabic search is kept as typed; the search itself also tries its English form (metapi_provider).
+    # Replacing the text would lose Arabic pages, and turn a brand such as طلبات into "orders".
+    scrape_query = clean_query
+    if search_params.query_language == "ar":
+        scrape_query = await translate_search_query(clean_query, "ar", org_id=org.id)
 
     # Entitlement runs again under the row lock before any cached or
     # in-flight result is returned or a charge is made.
@@ -1026,6 +1033,9 @@ async def _run_discovery_pipeline(
             getattr(ad_lib_provider, "last_provider_used", "") == "metapi"
             and getattr(metapi, "last_mode", "") == "advertiser"
         )
+        # An Arabic search may also have run in English; an ad counts when it matches either text.
+        also_searched = getattr(metapi, "also_searched", None)
+        search_texts = [query, also_searched] if also_searched else [query]
         advertiser_label = getattr(metapi, "resolved_page_name", None) if advertiser_mode else None
 
         # Global hard stop: the kill switch or the daily provider cap refused a
@@ -1199,13 +1209,13 @@ async def _run_discovery_pipeline(
             relevant_records = (
                 list(normalized_records)
                 if advertiser_mode
-                else [(c, s) for c, s in normalized_records if _is_creative_relevant(c, query, entity_profile)]
+                else [(c, s) for c, s in normalized_records if any(_is_creative_relevant(c, q, entity_profile) for q in search_texts)]
             )
             if (not relevant_records and normalized_records and not advertiser_mode
                     and not (entity_profile and entity_profile.get("entity_type") == "creator_streamer")):
                 # The strict filter would leave nothing. These are still real ads that mention the
                 # words searched for, so show them and say so, instead of an empty page.
-                relevant_records = [(c, s) for c, s in normalized_records if loosely_related(c, query)][:LOOSE_MATCH_MAX]
+                relevant_records = [(c, s) for c, s in normalized_records if any(loosely_related(c, q) for q in search_texts)][:LOOSE_MATCH_MAX]
                 loose_match = bool(relevant_records)
             rejected_irrelevant = len(normalized_records) - len(relevant_records)
             # Strictly save genuine relevant records — never force noise back into the user view
@@ -1213,7 +1223,8 @@ async def _run_discovery_pipeline(
 
             final_records, duplicates_skipped = group_by_concept(final_records)
             for db_creative, db_score in final_records:
-                level = match_level(db_creative, query, advertiser_mode=advertiser_mode)
+                level = min((match_level(db_creative, q, advertiser_mode=advertiser_mode) for q in search_texts),
+                            key=MATCH_RANK.__getitem__)
                 db_creative.provenance_json = {
                     **(db_creative.provenance_json or {}), "match": level, "match_rank": MATCH_RANK[level],
                 }
@@ -1268,7 +1279,7 @@ async def _run_discovery_pipeline(
             )
             completed = job is not None
             if job:
-                job.entity_profile = _with_page_candidates(entity_profile, getattr(metapi, "page_candidates", None))
+                job.entity_profile = _with_page_candidates(entity_profile, getattr(metapi, "page_candidates", None), also_searched)
                 if saved_creatives == 0:
                     if entity_profile and entity_profile.get("entity_type") == "creator_streamer":
                         disambig = entity_profile.get("disambiguation", {})

@@ -72,6 +72,50 @@ def _limit_or_fallback(value, fallback):
     return fallback if value is None else value
 
 
+def _own_plan_flags(incoming: Optional[Dict[str, bool]], current: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A plan form never changes the platform-wide social search switch, even when it was opened before the switch moved."""
+    from app.services.social_search_service import OFF_FLAG
+
+    flags = {k: v for k, v in (incoming or {}).items() if k != OFF_FLAG}
+    if (current or {}).get(OFF_FLAG) is True:
+        flags[OFF_FLAG] = True
+    return flags
+
+
+async def social_search_settings(db: AsyncSession) -> Dict[str, Any]:
+    from app.services import social_search_service as social
+
+    return {"available": social.enabled(), "enabled": await social.switched_on(db), "default_per_day": social.default_limit(),
+            "max_per_day": social.MAX_LIMIT}
+
+
+async def set_social_search_enabled(db: AsyncSession, enabled: bool, actor_id: str) -> Dict[str, Any]:
+    """Switch social search in Ask Helix on or off for every user."""
+    from app.services.social_search_service import OFF_FLAG
+
+    for plan in (await db.execute(select(Plan).with_for_update())).scalars().all():
+        flags = {k: v for k, v in (plan.feature_flags or {}).items() if k != OFF_FLAG}
+        plan.feature_flags = flags if enabled else {**flags, OFF_FLAG: True}
+    await record_admin_audit_event(db, actor_id, "admin_social_search_switched", {"enabled": enabled})
+    await db.commit()
+    return await social_search_settings(db)
+
+
+async def set_user_social_limit(db: AsyncSession, target_user_id: str, limit: Optional[int], actor_id: str) -> Dict[str, Any]:
+    """Searches a day for one user; None goes back to the default, 0 turns it off for them."""
+    from app.services import social_search_service as social
+
+    user = (await db.execute(select(User).where(User.id == target_user_id).with_for_update())).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    metadata = {k: v for k, v in (user.signup_metadata or {}).items() if k != social.LIMIT_KEY}
+    user.signup_metadata = metadata if limit is None else {**metadata, social.LIMIT_KEY: limit}
+    await record_admin_audit_event(db, actor_id, "admin_user_social_limit_updated", {"target_user_id": user.id, "limit": limit},
+                                   org_id=await _primary_org_id(db, user.id))
+    await db.commit()
+    return {"user_id": user.id, "social_limit": social.user_limit(user), "social_limit_custom": limit is not None}
+
+
 def _iso_utc(value: Optional[datetime.datetime]) -> Optional[str]:
     if value is None:
         return None
@@ -344,7 +388,7 @@ async def create_plan(db: AsyncSession, plan_in: PlanCreate, admin_id: str) -> P
         daily_video_limit=_limit_or_fallback(plan_in.daily_video_limit, 3),
         price_monthly=plan_in.price_monthly or 0.0,
         price_per_credit=plan_in.price_per_credit,
-        feature_flags=plan_in.feature_flags,
+        feature_flags=_own_plan_flags(plan_in.feature_flags),
         pricing=plan_in.pricing.model_dump() if plan_in.pricing else None,
         limits=plan_in.limits.model_dump() if plan_in.limits else None,
         created_by_admin_id=admin_id
@@ -391,7 +435,7 @@ async def update_plan(db: AsyncSession, plan_id: str, plan_update: PlanUpdate) -
     if plan_update.price_per_credit is not None:
         plan.price_per_credit = plan_update.price_per_credit
     if plan_update.feature_flags is not None:
-        plan.feature_flags = plan_update.feature_flags
+        plan.feature_flags = _own_plan_flags(plan_update.feature_flags, plan.feature_flags)
     if plan_update.pricing is not None:
         plan.pricing = plan_update.pricing.model_dump()
     if plan_update.limits is not None:
@@ -695,6 +739,9 @@ async def list_users(db: AsyncSession) -> List[AdminUserRow]:
     result = await db.execute(query)
     rows = result.all()
 
+    from app.services import social_search_service as social
+
+    social_used = await social.used_today_by_user(db)
     users = []
     user_access = await access_states_for_orgs(db, [org.id for _u, org, _p in rows if org])
     for user, org, plan in rows:
@@ -711,6 +758,9 @@ async def list_users(db: AsyncSession) -> List[AdminUserRow]:
             plan_name=plan.name if plan else None,
             access_status=(user_access.get(str(org.id)) or {}).get("status") if org else None,
             created_at=_iso_utc(user.created_at) or "",
+            social_limit=social.user_limit(user),
+            social_limit_custom=social.custom_limit(user) is not None,
+            social_used_today=social_used.get(user.id, 0),
             is_suspended=bool(getattr(user, "is_suspended", False) or False),
             is_banned=bool(getattr(user, "is_banned", False) or False),
             status="banned" if bool(getattr(user, "is_banned", False) or False) else ("suspended" if bool(getattr(user, "is_suspended", False) or False) else "active")

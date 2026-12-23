@@ -155,6 +155,28 @@ describe("useSupport", () => {
     expect(result.current.ticketDetails.replies).toHaveLength(1)
     expect(result.current.errorCode).toBe(null)
   })
+
+  it("opens the linked ticket, shows it reopened after a reply, and picks up new replies by itself", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.mocked(supportService.listTickets).mockResolvedValue([{ id: "t1", status: "open" }, { id: "t2", status: "resolved" }])
+      vi.mocked(supportService.getTicket).mockResolvedValue({ id: "t2", status: "resolved", replies: [] })
+      const { result } = renderHook(() => useSupport("t2"))
+      await waitFor(() => expect(result.current.ticketDetails?.id).toBe("t2"))
+      expect(supportService.getTicket).toHaveBeenCalledWith("t2")
+
+      await act(async () => { await result.current.sendReply("t2", "still broken") })
+      expect(result.current.ticketDetails.status).toBe("open")
+      expect(result.current.tickets[1].status).toBe("open")
+
+      vi.mocked(supportService.getTicket).mockResolvedValue({ id: "t2", status: "in_progress", replies: [{ id: "a" }, { id: "b", is_admin: true }] })
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+      expect(result.current.ticketDetails.replies).toHaveLength(2)
+      expect(result.current.ticketDetails.status).toBe("in_progress")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe("useNotifications", () => {

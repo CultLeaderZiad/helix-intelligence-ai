@@ -4,14 +4,15 @@ import { AtSign, Check, History, Sparkles, X } from "lucide-react"
 import agentService from "@/services/api/agentService.api"
 import { useLanguage } from "@/context/LanguageContext"
 import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
-import { ModelPicker } from "@/components/ui/prompt-box/ModelPicker"
 import { ConversationHistory } from "@/features/agent/ConversationHistory"
 import { RichText } from "@/features/agent/RichText"
 import { HISTORY_COPY } from "@/features/agent/historyCopy"
 import { DraftsFolder } from "@/features/library/DraftsFolder"
 
-export const ASSISTANT_NAME = "Cyreax Nova Flash"
+export const ASSISTANT_NAME = "Cyreax"
 const MAX_REFERENCES = 5
+// What the server sends for an administrator's own workspace.
+const UNLIMITED = 10000
 const MENTION_PATTERN = /(^|\s)@([^\s@]{0,40})$/
 
 export const AGENT_COPY = {
@@ -21,8 +22,10 @@ export const AGENT_COPY = {
     intro: "Helix reads your searches, monitors and boards, and never acts without your approval.",
     placeholder: "e.g. What is Acme doing this month?",
     placeholders: ["Ask about your ads, monitors or competitors", "Type @ to mention a search, draft or board", "Hold the arrow to think harder"],
+    unlimited: "Unlimited questions and drafts",
     usage: (u, c) => `${u} of ${c} questions used today`,
     genUsage: (u, c) => `${u} of ${c} generations used today`,
+    socialUsage: (u, c) => `${u} of ${c} social searches used today`,
     sources: "Sources",
     attached: "Based on",
     approve: "Approve",
@@ -32,9 +35,9 @@ export const AGENT_COPY = {
     ...HISTORY_COPY.en,
     analysing: "Analysing…",
     label: "Check important facts.",
-    model: "Model",
     modelDescription: "Reads your workspace and the Helix knowledge base, and only suggests changes.",
     holdHint: "Hold to think harder",
+    effortLabel: "How hard to think",
     efforts: { quick: "Quick", think: "Think", deep: "Think deeply" },
     send: "Send, hold to think harder",
     stop: "Stop",
@@ -49,6 +52,7 @@ export const AGENT_COPY = {
       search: { label: "Analyse my latest search", prompt: "Analyse the ads in this search: the hooks, angles and offers they use and what stands out. Use the knowledge base to say what I should do next." },
       monitor: { label: "What changed in my monitor?", prompt: "What changed recently in this monitor? Go through the new, removed and changed ads and say what they suggest." },
       board: { label: "Summarise my board", prompt: "Summarise this board: what these ads have in common, the strongest angles, and what is missing." },
+      social: { label: "What do people say about a brand?", prompt: "What are people saying on social media about the brand in this search? Give me the main praise, the main complaints, and one ad angle each suggests." },
       ideas: { label: "Ideas for my next ad", prompt: "Using these ads and the knowledge base, give me five angles to test in my next ad and why." },
     },
     shortcutNeeds: {
@@ -73,8 +77,10 @@ export const AGENT_COPY = {
     intro: "Helix يقرأ بحثك ومراقباتك ولوحاتك، ولا يفعل شيئاً دون موافقتك.",
     placeholder: "مثال: ماذا تفعل Acme هذا الشهر؟",
     placeholders: ["اسأل عن إعلاناتك أو مراقباتك أو منافسيك", "اكتب @ للإشارة إلى بحث أو مسودة أو لوحة", "اضغط مطولاً على السهم ليفكر أكثر"],
+    unlimited: "أسئلة ومسودات بلا حد",
     usage: (u, c) => `استُخدم ${u} من ${c} سؤال اليوم`,
     genUsage: (u, c) => `استُخدم ${u} من ${c} توليد اليوم`,
+    socialUsage: (u, c) => `استُخدم ${u} من ${c} بحث سوشيال اليوم`,
     sources: "المصادر",
     attached: "بناءً على",
     approve: "موافقة",
@@ -84,9 +90,9 @@ export const AGENT_COPY = {
     ...HISTORY_COPY.ar,
     analysing: "جارٍ التحليل…",
     label: "تحقّق من المعلومات المهمة.",
-    model: "النموذج",
     modelDescription: "يقرأ مساحة عملك وقاعدة معرفة Helix، ويقترح التغييرات فقط.",
     holdHint: "اضغط مطولاً ليفكر أكثر",
+    effortLabel: "مستوى التفكير",
     efforts: { quick: "سريع", think: "تفكير", deep: "تفكير عميق" },
     send: "إرسال، اضغط مطولاً ليفكر أكثر",
     stop: "إيقاف",
@@ -101,6 +107,7 @@ export const AGENT_COPY = {
       search: { label: "حلّل آخر بحث لي", prompt: "حلّل الإعلانات في هذا البحث: الخطافات والزوايا والعروض المستخدمة وما يلفت النظر. استخدم قاعدة المعرفة لتقول ماذا أفعل بعد ذلك." },
       monitor: { label: "ماذا تغيّر في مراقبتي؟", prompt: "ماذا تغيّر مؤخراً في هذه المراقبة؟ راجع الإعلانات الجديدة والمحذوفة والمعدّلة وقل ما تشير إليه." },
       board: { label: "لخّص لوحتي", prompt: "لخّص هذه اللوحة: ما الذي تشترك فيه هذه الإعلانات، وأقوى الزوايا، وما الناقص." },
+      social: { label: "ماذا يقول الناس عن براند؟", prompt: "ماذا يقول الناس على السوشيال ميديا عن البراند في هذا البحث؟ أعطني أهم المديح وأهم الشكاوى وزاوية إعلانية يوحي بها كل منها." },
       ideas: { label: "أفكار لإعلاني القادم", prompt: "باستخدام هذه الإعلانات وقاعدة المعرفة، أعطني خمس زوايا أجرّبها في إعلاني القادم ولماذا." },
     },
     shortcutNeeds: {
@@ -127,6 +134,8 @@ const SHORTCUTS = [
   { id: "monitor", needs: "monitor" },
   { id: "board", needs: "board" },
   { id: "ideas", needs: "search" },
+  // Only when the server has social search turned on.
+  { id: "social", needs: "search", social: true },
 ]
 
 function errorText(err, fallback) {
@@ -154,6 +163,7 @@ export function AgentPage() {
   const [error, setError] = useState("")
   const [done, setDone] = useState({})
   const [menu, setMenu] = useState(null)
+  const [effortId, setEffortId] = useState("quick")
   const [gen, setGen] = useState({ creativeId: params.get("ad") || "", product: "", language: lang === "ar" ? "ar" : "en", dialect: "egyptian" })
   const [drafts, setDrafts] = useState(null)
   const [genBusy, setGenBusy] = useState(false)
@@ -182,9 +192,6 @@ export function AgentPage() {
     { id: "quick", label: c.efforts.quick },
     { id: "think", label: c.efforts.think, color: "#F5A524" },
     { id: "deep", label: c.efforts.deep, color: "#F2552C" },
-  ], [c])
-  const models = useMemo(() => [
-    { id: "cyreax-z1", name: ASSISTANT_NAME, icon: <Sparkles className="size-4" aria-hidden="true" />, description: c.modelDescription },
   ], [c])
 
   // --- @ mentions ---------------------------------------------------------
@@ -354,8 +361,10 @@ export function AgentPage() {
     }
   }
 
+  const fresh = turns.length === 0 && !pending
+
   return (
-    <div className={`mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 p-4 sm:p-6 ${turns.length === 0 && !pending ? "min-h-[85dvh] justify-center pt-[14dvh]" : ""}`}>
+    <div className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 p-4 sm:p-6 ${fresh ? "min-h-[85dvh] justify-center" : ""}`}>
       <section className="flex flex-col gap-4" aria-live="polite">
         {turns.map((t) => (
           <div key={t.id} className="flex flex-col gap-2">
@@ -368,7 +377,11 @@ export function AgentPage() {
                 <>
                   <RichText text={t.a.answer} />
                   {t.a.citations?.length ? (
-                    <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x) => `${x.type}:${x.id}`).join(", ")}</p>
+                    <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x, i) => (
+                      <span key={`${x.type}:${x.id}`}>{i ? ", " : ""}{/^https:\/\//.test(x.url || "") ? (
+                        <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" dir="auto" className="underline hover:text-text">{x.label || x.id}</a>
+                      ) : `${x.type}:${x.id}`}</span>
+                    ))}</p>
                   ) : null}
                   {t.a.references_missing?.length ? <p className="mt-2 text-xs text-amber-200">{c.missing}</p> : null}
                   {(t.a.proposals || []).map((p, j) => {
@@ -404,8 +417,7 @@ export function AgentPage() {
         </div>
       ) : null}
 
-      <div className="mx-auto flex w-full max-w-[960px] flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-      <div className="relative min-w-0 flex-1">
+      <div className="relative min-w-0">
         {menu ? (
           <div role="listbox" aria-label={c.mention}
             className="absolute bottom-full left-0 z-20 mb-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-white/10 bg-[#1c1c1c] p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)]">
@@ -440,7 +452,9 @@ export function AgentPage() {
         ) : null}
 
         <PromptBox
-          className="w-full py-2"
+          className="w-full rounded-[28px] border-white/[0.12] bg-gradient-to-b from-[#17171c] to-[#0e0e11] pt-2 shadow-[0_24px_80px_-32px_rgba(215,255,79,0.22)] transition-[border-color,box-shadow] duration-300 focus-within:border-accent/45 focus-within:shadow-[0_24px_90px_-28px_rgba(215,255,79,0.38)]"
+          minHeight={fresh ? 72 : 24}
+          tapEffort={effortId}
           value={value}
           onValueChange={setValue}
           onSubmit={onSubmit}
@@ -461,7 +475,17 @@ export function AgentPage() {
           }}
           actions={(
             <>
-              <ModelPicker models={models} value="cyreax-z1" searchable={false} label={c.model} />
+              <span title={c.modelDescription} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-wash px-3 text-[13px] font-semibold text-accent">
+                <Sparkles className="size-3.5" aria-hidden="true" />{ASSISTANT_NAME}
+              </span>
+              <div role="radiogroup" aria-label={c.effortLabel} className="flex h-8 shrink-0 items-center rounded-full border border-white/10 p-0.5">
+                {efforts.map((effort) => (
+                  <button key={effort.id} type="button" role="radio" aria-checked={effortId === effort.id} onClick={() => setEffortId(effort.id)}
+                    className={`h-full whitespace-nowrap rounded-full px-2 text-xs outline-none transition focus-visible:ring-2 focus-visible:ring-white/30 sm:px-3 ${effortId === effort.id ? "bg-white/[0.12] font-medium text-white" : "text-white/55 hover:text-white"}`}>
+                    {effort.label}
+                  </button>
+                ))}
+              </div>
               <button type="button" onClick={startMention} aria-label={c.mention} title={c.mention}
                 className="grid size-8 place-items-center rounded-full text-white/60 outline-none transition hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/25">
                 <AtSign className="size-4" aria-hidden="true" />
@@ -470,16 +494,13 @@ export function AgentPage() {
           )}
         />
       </div>
-      <DraftsFolder className="flex shrink-0 justify-center" />
-      </div>
 
       {turns.length === 0 && !pending ? (
-        <section aria-label={c.shortcutsTitle} className="flex flex-col gap-2">
-          <p className="text-xs text-text-muted">{c.shortcutsTitle}</p>
-          <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map((shortcut) => (
+        <section aria-label={c.shortcutsTitle}>
+          <div className="flex flex-wrap justify-center gap-2">
+            {SHORTCUTS.filter((s) => !s.social || limits?.social_per_day).map((shortcut) => (
               <button key={shortcut.id} type="button" onClick={() => runShortcut(shortcut)}
-                className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-text transition hover:border-white/30">
+                className="rounded-full border border-border bg-surface px-3.5 py-2 text-xs text-text-muted transition hover:border-accent/40 hover:text-text">
                 {c.shortcuts[shortcut.id].label}
               </button>
             ))}
@@ -487,7 +508,7 @@ export function AgentPage() {
         </section>
       ) : null}
 
-      <details className="rounded-lg border border-border p-4" open={Boolean(params.get("ad"))}>
+      <details className="rounded-2xl border border-border bg-surface/50 p-4" open={Boolean(params.get("ad"))}>
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-text">
           <Sparkles className="h-4 w-4" aria-hidden="true" /> {c.genTitle}
         </summary>
@@ -544,12 +565,11 @@ export function AgentPage() {
           <History className="h-3.5 w-3.5" aria-hidden="true" /> {c.history}
         </button>
         {limits ? (
-          <span>{c.usage(limits.messages_used, limits.messages_per_day)} · {c.genUsage(limits.generations_used, limits.generations_per_day)}</span>
+          <span>{limits.messages_per_day >= UNLIMITED && limits.generations_per_day >= UNLIMITED ? c.unlimited : `${c.usage(limits.messages_used, limits.messages_per_day)} · ${c.genUsage(limits.generations_used, limits.generations_per_day)}`}{limits.social_per_day ? ` · ${c.socialUsage(limits.social_used, limits.social_per_day)}` : ""}</span>
         ) : null}
       </div>
 
-
-
+      <DraftsFolder className="flex justify-center" />
 
       {showHistory ? (
         <ConversationHistory c={c} lang={lang} activeId={conversationId} refreshKey={historyTick} disabled={pending}

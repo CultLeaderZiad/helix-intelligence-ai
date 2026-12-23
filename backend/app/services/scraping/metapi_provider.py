@@ -262,6 +262,8 @@ class MetapiProvider(ScraperProvider):
         self.resolve_count: Optional[int] = None
         # Advertiser pages seen in the keyword results (see page_candidates).
         self.page_candidates: List[dict] = []
+        # The English form an Arabic search was also run with.
+        self.also_searched: Optional[str] = None
         self.metapi_api_key = env_secret(
             "METAPI_API_KEY",
             "METAPI_KEY",
@@ -291,6 +293,7 @@ class MetapiProvider(ScraperProvider):
         self.resolved_page_id = None
         self.resolved_page_name = None
         self.page_candidates = []
+        self.also_searched = None
         if not self.metapi_api_key:
             logger.warning("Metapi credentials missing. Skipping Metapi fallback.")
             return []
@@ -381,8 +384,28 @@ class MetapiProvider(ScraperProvider):
                 searched_all = loose_payload["active_status"] == "all"
 
             match = find_page(keyword_items)
+            page_term = search_query
+            english = None
+            if not match and self.resolve_count:
+                from app.services.query_translator import english_form
+
+                english = await english_form(search_query, org_id=self.org_id)
+            if english:
+                # One all-ads pass in English takes the place of the all-ads pass below.
+                if progress_callback:
+                    await progress_callback(0, "Searching in English too...")
+                english_payload = {**keyword_payload, "q": english, "count": resolve_count}
+                english_payload.setdefault("active_status", "all")
+                english_items = await self._run_task(english_payload, progress_callback)
+                self.records_refused = False  # optional step: what was already found still counts
+                if english_items:
+                    self.also_searched = page_term = english
+                    brand_names.append(english)
+                    known = {str(i.get("provider_id")) for i in english_items}
+                    keyword_items = english_items + [i for i in keyword_items if str(i.get("provider_id")) not in known]
+                    match = find_page(keyword_items)
             # After an all-ads pass there is nothing more to find: asking again only costs time and records.
-            if not match and not searched_all and self.resolve_count and not (filters or {}).get("active_status"):
+            if not match and not english and not searched_all and self.resolve_count and not (filters or {}).get("active_status"):
                 # Without a status filter Metapi returns running ads only, which hides a brand
                 # whose own ads have ended. Look once through all ads for the brand's page.
                 if progress_callback:
@@ -399,7 +422,7 @@ class MetapiProvider(ScraperProvider):
                     if str(i.get("provider_id")) not in known
                     and phrase_in(search_query, i.get("provider_page_name"))
                 ]
-            self.page_candidates = page_candidates(keyword_items, search_query)
+            self.page_candidates = page_candidates(keyword_items, page_term)
             if match:
                 from app.services import provider_budget
 
@@ -417,7 +440,7 @@ class MetapiProvider(ScraperProvider):
                         self.last_mode = "advertiser"
                         self.resolved_page_id = page_id
                         self.resolved_page_name = page_name
-                        self.page_candidates = page_candidates(keyword_items, search_query, exclude=page_id)
+                        self.page_candidates = page_candidates(keyword_items, page_term, exclude=page_id)
                         return self._finish(advertiser_items[:max_records], page_name)
 
             # A Discover search ranks every ad it paid for; a monitor keeps

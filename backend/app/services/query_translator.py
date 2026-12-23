@@ -24,6 +24,15 @@ def _looks_arabic(text: str) -> bool:
     return bool(_ARABIC_RE.search(text or ""))
 
 
+def _model_args() -> dict:
+    """The model the rest of the app uses. The one named here before was not available to our account, so every
+    translation failed silently and the original text was searched."""
+    from app.services.ai.groq_provider import DEFAULT_MODELS, _extras
+
+    model = settings.GROQ_MODEL or DEFAULT_MODELS[0]
+    return {"model": model, "fallback_models": [m for m in DEFAULT_MODELS if m != model], "payload_extras": _extras}
+
+
 def _looks_latin(text: str) -> bool:
     return bool(_LATIN_RE.search(text or ""))
 
@@ -41,6 +50,17 @@ async def translate_search_query(query: str, target: str, org_id: str | None = N
 
     result = await translate_search_query_result(original, target, org_id=org_id)
     return result.text
+
+
+async def english_form(query: str, org_id: str | None = None) -> str | None:
+    """How an Arabic search is written in Latin letters: a brand's own spelling (طلبات is Talabat), else its
+    English translation. None when the text is not Arabic or no model answered; then only the original is searched."""
+    if not _looks_arabic(query):
+        return None
+    text = " ".join((await translate_search_query_result(query, "en", org_id=org_id)).text.split())
+    if not text or len(text) > 100 or _looks_arabic(text) or not _looks_latin(text):
+        return None
+    return text
 
 
 async def translate_search_query_result(query: str, target: str, org_id: str | None = None):
@@ -82,7 +102,7 @@ async def translate_search_query_result(query: str, target: str, org_id: str | N
             provider_name="groq",
             url="https://api.groq.com/openai/v1/chat/completions",
             api_key=api_key,
-            model="llama-3.1-8b-instant",
+            **_model_args(),
             messages=query_messages(original, language_name),
             allowed_hosts={"api.groq.com"},
             response_format=None,

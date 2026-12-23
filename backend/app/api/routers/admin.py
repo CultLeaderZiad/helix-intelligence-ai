@@ -10,7 +10,7 @@ from app.schemas.admin import (
     SwitchPlanRequest, UpdateFeatureFlagsRequest, AdminUsageSummary,
     AdminUserRow, ImpersonateResponse, UserStatusUpdate, UserBanRequest,
     UserRoleRequest, UserPlanSwitchRequest, AdminBroadcastRequest,
-    AdminUsageLogsFilterResponse
+    AdminUsageLogsFilterResponse, UserSocialLimitRequest, SocialSearchSwitchRequest
 )
 from app.services import admin_service, support_service
 from app.services.billing_service import is_platform_admin
@@ -143,6 +143,30 @@ async def ban_user(
     current_admin: User = Depends(get_current_full_admin)
 ):
     return await admin_service.ban_user(db, user_id, ban_in.is_banned, current_admin.id)
+
+@router.post("/users/{user_id}/social-limit")
+async def set_user_social_limit(
+    user_id: str,
+    body: UserSocialLimitRequest,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_full_admin)
+):
+    return await admin_service.set_user_social_limit(db, user_id, body.limit, current_admin.id)
+
+@router.get("/social-search")
+async def get_social_search(
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(require_admin_permission("users"))
+):
+    return await admin_service.social_search_settings(db)
+
+@router.post("/social-search")
+async def switch_social_search(
+    body: SocialSearchSwitchRequest,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_current_full_admin)
+):
+    return await admin_service.set_social_search_enabled(db, body.enabled, current_admin.id)
 
 @router.post("/users/{user_id}/role")
 async def update_user_role(

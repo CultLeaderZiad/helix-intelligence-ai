@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react"
+import { Link } from "react-router-dom"
 import { adminService, authService } from "@/services"
 import { Users, Search, RefreshCw, CheckCircle2, Key } from "lucide-react"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
+import { SocialLimitCell, SocialSearchSwitch } from "@/features/admin/SocialSearchControl"
 import { useLanguage } from "@/context/LanguageContext"
 import {
   adminAccessLabel,
@@ -22,6 +24,8 @@ export function UsersPage() {
   const [impersonatingId, setImpersonatingId] = useState(null)
   const [banTargetUser, setBanTargetUser] = useState(null)
   const [isBanModalBusy, setIsBanModalBusy] = useState(false)
+  const [suspendTargetUser, setSuspendTargetUser] = useState(null)
+  const [isSuspendBusy, setIsSuspendBusy] = useState(false)
   const [impersonateTargetUser, setImpersonateTargetUser] = useState(null)
 
   const fetchUsers = async () => {
@@ -70,6 +74,22 @@ export function UsersPage() {
       setError(adminMessage(lang, "Failed to update ban status."))
     } finally {
       setIsBanModalBusy(false)
+    }
+  }
+
+  const setSuspended = async (user, suspended) => {
+    setIsSuspendBusy(true)
+    setError(null)
+    try {
+      await adminService.updateUserStatus(user.id, suspended ? "suspended" : "active")
+      showToast(adminMessage(lang, suspended ? "User {email} suspended." : "User {email} reactivated.", { email: user.email }))
+      await fetchUsers()
+    } catch (err) {
+      console.error("Failed to update account status", err)
+      setError(adminMessage(lang, "Failed to update account status."))
+    } finally {
+      setSuspendTargetUser(null)
+      setIsSuspendBusy(false)
     }
   }
 
@@ -160,6 +180,8 @@ export function UsersPage() {
         <Summary label={adminMessage(lang, "Active Filtered")} value={filteredUsers.length} tone="text-accent" />
       </div>
 
+      <SocialSearchSwitch />
+
       <div className="relative max-w-md">
         <Search className="w-4 h-4 absolute start-3 top-3 text-slate-500" />
         <input
@@ -180,15 +202,16 @@ export function UsersPage() {
                 <th className="py-3.5 px-4 font-semibold">{adminMessage(lang, "Role")}</th>
                 <th className="py-3.5 px-4 font-semibold">{adminMessage(lang, "Organization / Access")}</th>
                 <th className="py-3.5 px-4 font-semibold">{adminMessage(lang, "Account status")}</th>
+                <th className="py-3.5 px-4 font-semibold">{adminMessage(lang, "Social searches")}</th>
                 <th className="py-3.5 px-4 font-semibold">{adminMessage(lang, "Created")}</th>
                 <th className="py-3.5 px-4 font-semibold text-end">{adminMessage(lang, "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
               {loading ? (
-                <tr><td colSpan={6} className="py-12 text-center text-slate-500 font-mono">{adminMessage(lang, "Loading users...")}</td></tr>
+                <tr><td colSpan={7} className="py-12 text-center text-slate-500 font-mono">{adminMessage(lang, "Loading users...")}</td></tr>
               ) : filteredUsers.length === 0 ? (
-                <tr><td colSpan={6} className="py-12 text-center text-slate-500 font-mono">{adminMessage(lang, "No users found matching search.")}</td></tr>
+                <tr><td colSpan={7} className="py-12 text-center text-slate-500 font-mono">{adminMessage(lang, "No users found matching search.")}</td></tr>
               ) : filteredUsers.map((user) => (
                 <tr key={user.id} className="hover:bg-slate-800/30 transition">
                   <td className="py-3.5 px-4">
@@ -212,6 +235,7 @@ export function UsersPage() {
                     <div className="text-[11px] text-emerald-300 font-mono">
                       {adminAccessLabel(lang, getAdminAccessStatus(user), Boolean(user.organization_id))}
                     </div>
+                    <Link to="/admin/organizations" className="text-[11px] text-indigo-300 underline">{adminMessage(lang, "Access & plan")}</Link>
                   </td>
                   <td className="py-3.5 px-4">
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
@@ -224,10 +248,23 @@ export function UsersPage() {
                       {adminAccountStatusLabel(lang, user.status)}
                     </span>
                   </td>
+                  <td className="py-3.5 px-4">
+                    <SocialLimitCell user={user} onSaved={() => adminService.listUsers().then((rows) => { if (Array.isArray(rows)) setUsers(rows) })} />
+                  </td>
                   <td className="py-3.5 px-4 font-mono text-slate-400 text-[11px]">
                     {formatAdminDate(user.created_at, lang)}
                   </td>
-                  <td className="py-3.5 px-4 text-end space-x-2">
+                  <td className="py-3.5 px-4 text-end">
+                    <div className="flex justify-end gap-2">
+                    {user.is_banned ? null : (
+                      <button
+                        onClick={() => (user.is_suspended ? setSuspended(user, false) : setSuspendTargetUser(user))}
+                        disabled={isSuspendBusy}
+                        className="px-2.5 py-1 rounded text-xs font-semibold transition bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 disabled:opacity-50"
+                      >
+                        {adminMessage(lang, user.is_suspended ? "Reactivate" : "Suspend")}
+                      </button>
+                    )}
                     <button
                       onClick={() => setBanTargetUser(user)}
                       className={`px-2.5 py-1 rounded text-xs font-semibold transition ${
@@ -246,6 +283,7 @@ export function UsersPage() {
                       <Key className="w-3 h-3 text-amber-400" />
                       {adminMessage(lang, impersonatingId === user.id ? "Logging in..." : "Impersonate")}
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -266,6 +304,17 @@ export function UsersPage() {
         isBusy={isBanModalBusy}
         onConfirm={confirmBanToggle}
         onCancel={() => setBanTargetUser(null)}
+      />
+      <ConfirmDialog
+        isOpen={!!suspendTargetUser}
+        title={adminMessage(lang, "Suspend User Account")}
+        description={adminMessage(lang, "Suspend {email}? They are signed out now and cannot sign in until you reactivate them.", { email: suspendTargetUser?.email ?? "" })}
+        confirmText={adminMessage(lang, "Suspend")}
+        cancelText={adminMessage(lang, "Cancel")}
+        variant="warning"
+        isBusy={isSuspendBusy}
+        onConfirm={() => setSuspended(suspendTargetUser, true)}
+        onCancel={() => setSuspendTargetUser(null)}
       />
       <ConfirmDialog
         isOpen={!!impersonateTargetUser}

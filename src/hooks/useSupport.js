@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { supportService } from "@/services"
 
-export function useSupport() {
+const REFRESH_MS = 15000
+
+/** `ticketId` opens that ticket first (a notification links to it); new replies appear without a reload. */
+export function useSupport(ticketId = null) {
   const [tickets, setTickets] = useState([])
-  const [selectedTicket, setSelectedTicket] = useState(null)
+  const [selectedTicket, setSelectedTicket] = useState(ticketId)
   const [ticketDetails, setTicketDetails] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
@@ -54,6 +57,29 @@ export function useSupport() {
     return () => { active = false }
   }, [selectedTicket])
 
+  useEffect(() => {
+    if (ticketId) setSelectedTicket(ticketId)
+  }, [ticketId])
+
+  useEffect(() => {
+    // Quiet refresh: a failed one changes nothing on screen.
+    const timer = setInterval(async () => {
+      if (document.hidden) return
+      const open = selectedTicketRef.current
+      const [list, details] = await Promise.allSettled([
+        supportService.listTickets(),
+        open ? supportService.getTicket(open) : Promise.resolve(null),
+      ])
+      if (list.status === "fulfilled" && Array.isArray(list.value)) setTickets(list.value)
+      if (details.status === "fulfilled" && details.value && selectedTicketRef.current === open) {
+        const fresh = details.value
+        // A reply sent while this was loading is kept.
+        setTicketDetails((shown) => (shown && (shown.replies?.length ?? 0) > (fresh.replies?.length ?? 0) ? shown : fresh))
+      }
+    }, REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [])
+
   const selectTicket = useCallback((ticketId) => {
     setErrorCode(null)
     setSelectedTicket(ticketId)
@@ -74,9 +100,14 @@ export function useSupport() {
         if (!previous || String(previous.id) !== String(ticketId) || !reply) return previous
         return {
           ...previous,
+          // The server reopens a resolved ticket when its owner replies.
+          status: previous.status === "resolved" ? "open" : previous.status,
           replies: [...(Array.isArray(previous.replies) ? previous.replies : []), reply],
         }
       })
+      setTickets((list) => list.map((ticket) => (
+        String(ticket.id) === String(ticketId) && ticket.status === "resolved" ? { ...ticket, status: "open" } : ticket
+      )))
       return reply
     } catch {
       setErrorCode("replyFailed")
