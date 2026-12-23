@@ -22,7 +22,7 @@ function Cell({ label, children }) {
   )
 }
 
-export function ResultSummary({ query, results, sort, filterCount, hiddenUnknown = null, selectedId }) {
+export function ResultSummary({ query, results, sort, filterCount, hiddenUnknown = null }) {
   const { t } = useLanguage()
   const w8 = useW8Copy()
   const sortLabel =
@@ -56,12 +56,6 @@ export function ResultSummary({ query, results, sort, filterCount, hiddenUnknown
       {hiddenUnknown ? (
         <span className="font-mono text-[11px] text-text-muted" role="note">
           {w8.hiddenUnknown(hiddenUnknown)}
-        </span>
-      ) : null}
-      {selectedId ? (
-        <span className="flex items-baseline gap-1.5">
-          <span className="label-mono">selected</span>
-          <span className="tnum font-mono text-[11px] text-text">{selectedId}</span>
         </span>
       ) : null}
       {results.took_ms ? (
