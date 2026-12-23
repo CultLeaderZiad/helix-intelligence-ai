@@ -17,6 +17,8 @@ function NavLink({ href, ...props }) {
 const PublicPillNav = /** @type {import("react").ComponentType<any>} */ (PillNav)
 
 const NAV_COLORS = {
+  "--pn-h": "54px",
+  "--pn-inner": "44px",
   "--pn-tile": "var(--color-surface-2)",
   "--pn-tile-rim": "none",
   "--pn-shadow": "none",
@@ -91,7 +93,7 @@ export function PublicHeader() {
               style={NAV_COLORS}
             />
           </div>
-          <Link to={action.href} className="hidden h-[52px] items-center rounded-full bg-accent px-6 text-[15px] font-semibold text-black transition-colors duration-150 hover:bg-white sm:inline-flex lg:justify-self-end">
+          <Link to={action.href} className="hidden h-[54px] items-center rounded-full bg-accent px-6 text-[15px] font-semibold text-black transition-colors duration-150 hover:bg-white sm:inline-flex lg:justify-self-end">
             {action.label}
           </Link>
         </div>

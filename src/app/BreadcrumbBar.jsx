@@ -20,10 +20,10 @@ export function BreadcrumbBar({ trail = [], meta = null, actions = null, classNa
           const last = i === trail.length - 1
           const translatedSegment = t(segment.toLowerCase(), segment)
           return (
-            <span key={segment} className="flex min-w-0 items-center gap-1.5">
+            <span key={segment} className={cn("min-w-0 items-center gap-1.5", last ? "flex" : "hidden xl:flex")}>
               {i > 0 ? (
                 <ChevronIcon
-                  className="h-3.5 w-3.5 shrink-0 text-text-faint"
+                  className="hidden h-3.5 w-3.5 shrink-0 text-text-faint xl:block"
                   aria-hidden="true"
                 />
               ) : null}
@@ -43,8 +43,8 @@ export function BreadcrumbBar({ trail = [], meta = null, actions = null, classNa
 
       {meta ? (
         <>
-          <span className="h-3 w-px shrink-0 bg-border" aria-hidden="true" />
-          <span className="label-mono truncate text-text-muted">{meta}</span>
+          <span className="hidden h-3 w-px shrink-0 bg-border xl:block" aria-hidden="true" />
+          <span className="label-mono hidden truncate text-text-muted xl:block">{meta}</span>
         </>
       ) : null}
 

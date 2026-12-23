@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { PublicHeader } from "@/app/PublicHeader"
 import { Hero } from "@/features/marketing/Hero"
 import { ProductSection } from "@/features/marketing/ProductSection"
@@ -19,6 +20,11 @@ import { SkipToContent } from "@/components/ui/SkipToContent"
  * ============================================================
  */
 export function LandingPage() {
+  // The page loads after the browser has already tried the hash, so jump again.
+  useEffect(() => {
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.()
+  }, [])
+
   return (
     <div className="site flex min-h-dvh flex-col bg-bg">
       {/* Skip to Content for keyboard accessibility */}
