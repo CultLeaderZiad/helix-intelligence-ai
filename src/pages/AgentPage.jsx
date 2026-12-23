@@ -23,6 +23,7 @@ export const AGENT_COPY = {
     placeholders: ["Ask about your ads, monitors or competitors", "Type @ to mention a search, draft or board", "Hold the arrow to think harder"],
     usage: (u, c) => `${u} of ${c} questions used today`,
     genUsage: (u, c) => `${u} of ${c} generations used today`,
+    socialUsage: (u, c) => `${u} of ${c} social searches used today`,
     sources: "Sources",
     attached: "Based on",
     approve: "Approve",
@@ -49,6 +50,7 @@ export const AGENT_COPY = {
       search: { label: "Analyse my latest search", prompt: "Analyse the ads in this search: the hooks, angles and offers they use and what stands out. Use the knowledge base to say what I should do next." },
       monitor: { label: "What changed in my monitor?", prompt: "What changed recently in this monitor? Go through the new, removed and changed ads and say what they suggest." },
       board: { label: "Summarise my board", prompt: "Summarise this board: what these ads have in common, the strongest angles, and what is missing." },
+      social: { label: "What do people say about a brand?", prompt: "What are people saying on social media about the brand in this search? Give me the main praise, the main complaints, and one ad angle each suggests." },
       ideas: { label: "Ideas for my next ad", prompt: "Using these ads and the knowledge base, give me five angles to test in my next ad and why." },
     },
     shortcutNeeds: {
@@ -75,6 +77,7 @@ export const AGENT_COPY = {
     placeholders: ["اسأل عن إعلاناتك أو مراقباتك أو منافسيك", "اكتب @ للإشارة إلى بحث أو مسودة أو لوحة", "اضغط مطولاً على السهم ليفكر أكثر"],
     usage: (u, c) => `استُخدم ${u} من ${c} سؤال اليوم`,
     genUsage: (u, c) => `استُخدم ${u} من ${c} توليد اليوم`,
+    socialUsage: (u, c) => `استُخدم ${u} من ${c} بحث سوشيال اليوم`,
     sources: "المصادر",
     attached: "بناءً على",
     approve: "موافقة",
@@ -101,6 +104,7 @@ export const AGENT_COPY = {
       search: { label: "حلّل آخر بحث لي", prompt: "حلّل الإعلانات في هذا البحث: الخطافات والزوايا والعروض المستخدمة وما يلفت النظر. استخدم قاعدة المعرفة لتقول ماذا أفعل بعد ذلك." },
       monitor: { label: "ماذا تغيّر في مراقبتي؟", prompt: "ماذا تغيّر مؤخراً في هذه المراقبة؟ راجع الإعلانات الجديدة والمحذوفة والمعدّلة وقل ما تشير إليه." },
       board: { label: "لخّص لوحتي", prompt: "لخّص هذه اللوحة: ما الذي تشترك فيه هذه الإعلانات، وأقوى الزوايا، وما الناقص." },
+      social: { label: "ماذا يقول الناس عن براند؟", prompt: "ماذا يقول الناس على السوشيال ميديا عن البراند في هذا البحث؟ أعطني أهم المديح وأهم الشكاوى وزاوية إعلانية يوحي بها كل منها." },
       ideas: { label: "أفكار لإعلاني القادم", prompt: "باستخدام هذه الإعلانات وقاعدة المعرفة، أعطني خمس زوايا أجرّبها في إعلاني القادم ولماذا." },
     },
     shortcutNeeds: {
@@ -127,6 +131,8 @@ const SHORTCUTS = [
   { id: "monitor", needs: "monitor" },
   { id: "board", needs: "board" },
   { id: "ideas", needs: "search" },
+  // Only when the server has social search turned on.
+  { id: "social", needs: "search", social: true },
 ]
 
 function errorText(err, fallback) {
@@ -368,7 +374,11 @@ export function AgentPage() {
                 <>
                   <RichText text={t.a.answer} />
                   {t.a.citations?.length ? (
-                    <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x) => `${x.type}:${x.id}`).join(", ")}</p>
+                    <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x, i) => (
+                      <span key={`${x.type}:${x.id}`}>{i ? ", " : ""}{/^https:\/\//.test(x.url || "") ? (
+                        <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" dir="auto" className="underline hover:text-text">{x.label || x.id}</a>
+                      ) : `${x.type}:${x.id}`}</span>
+                    ))}</p>
                   ) : null}
                   {t.a.references_missing?.length ? <p className="mt-2 text-xs text-amber-200">{c.missing}</p> : null}
                   {(t.a.proposals || []).map((p, j) => {
@@ -477,7 +487,7 @@ export function AgentPage() {
         <section aria-label={c.shortcutsTitle} className="flex flex-col gap-2">
           <p className="text-xs text-text-muted">{c.shortcutsTitle}</p>
           <div className="flex flex-wrap gap-2">
-            {SHORTCUTS.map((shortcut) => (
+            {SHORTCUTS.filter((s) => !s.social || limits?.social_per_day).map((shortcut) => (
               <button key={shortcut.id} type="button" onClick={() => runShortcut(shortcut)}
                 className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-text transition hover:border-white/30">
                 {c.shortcuts[shortcut.id].label}
@@ -544,7 +554,7 @@ export function AgentPage() {
           <History className="h-3.5 w-3.5" aria-hidden="true" /> {c.history}
         </button>
         {limits ? (
-          <span>{c.usage(limits.messages_used, limits.messages_per_day)} · {c.genUsage(limits.generations_used, limits.generations_per_day)}</span>
+          <span>{c.usage(limits.messages_used, limits.messages_per_day)} · {c.genUsage(limits.generations_used, limits.generations_per_day)}{limits.social_per_day ? ` · ${c.socialUsage(limits.social_used, limits.social_per_day)}` : ""}</span>
         ) : null}
       </div>
 

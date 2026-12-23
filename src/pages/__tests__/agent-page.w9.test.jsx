@@ -141,6 +141,23 @@ describe("mention detection and copy", () => {
     expect(mentionAt("hello @gy world", 15)).toBeNull()
   })
 
+  it("offers social search only when the server has it, and links the posts it cites", async () => {
+    const label = AGENT_COPY.en.shortcuts.social.label
+    const first = renderPage()
+    await screen.findByText(/questions used today/)
+    expect(screen.queryByText(label)).toBeNull()
+    first.unmount()
+    vi.mocked(agentService.limits).mockResolvedValue({ messages_used: 0, messages_per_day: 5, generations_used: 0, generations_per_day: 3, social_used: 1, social_per_day: 10 })
+    vi.spyOn(agentService, "ask").mockResolvedValue({ ...ANSWER, citations: [
+      { type: "post", id: "p1", url: "https://www.tiktok.com/@fan/video/1", label: "tiktok · fan" }, { type: "post", id: "p2", url: "javascript:alert(1)" }] })
+    renderPage()
+    fireEvent.click(await screen.findByText(label))
+    const link = await screen.findByRole("link", { name: "tiktok · fan" })
+    expect(link.getAttribute("href")).toBe("https://www.tiktok.com/@fan/video/1")
+    expect(screen.queryByRole("link", { name: /p2/ })).toBeNull()
+    expect(screen.getByText(/1 of 10 social searches used today/)).toBeTruthy()
+  })
+
   it("has Arabic copy for every key, shortcut and mention type", () => {
     for (const key of Object.keys(AGENT_COPY.en)) expect(AGENT_COPY.ar[key], key).toBeTruthy()
     for (const key of Object.keys(AGENT_COPY.en.shortcuts)) expect(AGENT_COPY.ar.shortcuts[key].prompt, key).toBeTruthy()
