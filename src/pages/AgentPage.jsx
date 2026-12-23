@@ -7,6 +7,7 @@ import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
 import { ConversationHistory } from "@/features/agent/ConversationHistory"
 import { RichText } from "@/features/agent/RichText"
 import { HISTORY_COPY } from "@/features/agent/historyCopy"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { DraftsFolder } from "@/features/library/DraftsFolder"
 
 export const ASSISTANT_NAME = "Cyreax"
@@ -361,10 +362,13 @@ export function AgentPage() {
     }
   }
 
+  const folderBeside = useMediaQuery("(min-width: 1280px)")
   const fresh = turns.length === 0 && !pending
 
   return (
-    <div className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 p-4 sm:p-6 ${fresh ? "min-h-[85dvh] justify-center" : ""}`}>
+    <div className="@container w-full min-w-0 overflow-x-clip">
+    {/* On wide screens the folder sits beside the box, so the column leaves the same room on both sides. */}
+    <div className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 p-4 sm:p-6 xl:max-w-[min(48rem,calc(100cqw-25rem))] ${fresh ? "pt-[10dvh] sm:pb-2 sm:pt-[max(2rem,calc(53dvh-11rem))]" : ""}`}>
       <section className="flex flex-col gap-4" aria-live="polite">
         {turns.map((t) => (
           <div key={t.id} className="flex flex-col gap-2">
@@ -475,24 +479,25 @@ export function AgentPage() {
           }}
           actions={(
             <>
-              <span title={c.modelDescription} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-wash px-3 text-[13px] font-semibold text-accent">
-                <Sparkles className="size-3.5" aria-hidden="true" />{ASSISTANT_NAME}
+              <span title={c.modelDescription} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-wash px-2.5 text-[13px] sm:px-3 font-semibold text-accent">
+                <Sparkles className="size-3.5 max-sm:hidden" aria-hidden="true" />{ASSISTANT_NAME}
               </span>
               <div role="radiogroup" aria-label={c.effortLabel} className="flex h-8 shrink-0 items-center rounded-full border border-white/10 p-0.5">
                 {efforts.map((effort) => (
                   <button key={effort.id} type="button" role="radio" aria-checked={effortId === effort.id} onClick={() => setEffortId(effort.id)}
-                    className={`h-full whitespace-nowrap rounded-full px-2 text-xs outline-none transition focus-visible:ring-2 focus-visible:ring-white/30 sm:px-3 ${effortId === effort.id ? "bg-white/[0.12] font-medium text-white" : "text-white/55 hover:text-white"}`}>
+                    className={`h-full whitespace-nowrap rounded-full px-1.5 text-xs outline-none transition focus-visible:ring-2 focus-visible:ring-white/30 sm:px-3 ${effortId === effort.id ? "bg-white/[0.12] font-medium text-white" : "text-white/55 hover:text-white"}`}>
                     {effort.label}
                   </button>
                 ))}
               </div>
               <button type="button" onClick={startMention} aria-label={c.mention} title={c.mention}
-                className="grid size-8 place-items-center rounded-full text-white/60 outline-none transition hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/25">
+                className="grid size-8 shrink-0 place-items-center rounded-full text-white/60 max-[399px]:hidden outline-none transition hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/25">
                 <AtSign className="size-4" aria-hidden="true" />
               </button>
             </>
           )}
         />
+        {folderBeside ? <div className="absolute bottom-1 start-full ms-5"><DraftsFolder /></div> : null}
       </div>
 
       {turns.length === 0 && !pending ? (
@@ -569,13 +574,14 @@ export function AgentPage() {
         ) : null}
       </div>
 
-      <DraftsFolder className="flex justify-center" />
+      {folderBeside ? null : <DraftsFolder className="flex justify-center" />}
 
       {showHistory ? (
         <ConversationHistory c={c} lang={lang} activeId={conversationId} refreshKey={historyTick} disabled={pending}
           onOpen={(conversation) => { openConversation(conversation); setShowHistory(false) }}
           onNew={() => { newChat(); setShowHistory(false) }} onRemoved={newChat} />
       ) : null}
+    </div>
     </div>
   )
 }
