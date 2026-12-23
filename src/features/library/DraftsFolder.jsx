@@ -68,7 +68,7 @@ export function DraftsFolder({ className = "" }) {
   return (
     <div className={`relative z-20 ${className}`}>
       {open ? (
-        <div role="dialog" aria-label={c.open} className="absolute end-0 top-full z-30 mt-2 max-h-[60dvh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#1c1c1c] p-3 text-sm shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)]">
+        <div role="dialog" aria-label={c.open} className="absolute end-0 top-full z-30 mt-2 max-h-[42dvh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#1c1c1c] p-3 text-sm shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)]">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-white/50">{c.drafts}</h2>
           {shownDrafts.length === 0 ? <p className="mt-1 text-xs text-white/50">{c.noDrafts}</p> : (
             <ul className="mt-1 flex flex-col">
