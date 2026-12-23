@@ -43,6 +43,7 @@ def test_every_request_is_a_free_endpoint_with_a_zero_price_limit():
         assert set(request["input"]) == ({"queryParams"} if channel == "web" else {"body"})
 
 
+@pytest.mark.asyncio
 async def test_x_gets_longer_because_it_answers_slowly(on, monkeypatch):
     calls = _provider(monkeypatch, body=_done({"posts": [], "videos": []}))
     await social._call("x", "acme")
