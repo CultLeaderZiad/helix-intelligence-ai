@@ -12,19 +12,19 @@
 
 @theme {
   /* --- Surfaces (deepest -> raised) --- */
-  --color-bg: #09090b;
-  --color-surface: #111115;
-  --color-surface-2: #18181f;
-  --color-surface-3: #22222b;
+  --color-bg: #070b0a;
+  --color-surface: #0c1311;
+  --color-surface-2: #131d1a;
+  --color-surface-3: #1c2a25;
 
   /* --- Lines --- */
-  --color-border: #2a2a35;
-  --color-border-strong: #3f3f4e;
+  --color-border: #22322d;
+  --color-border-strong: #3b534b;
 
   /* --- Text (High-contrast, crisp, non-blurry) --- */
   --color-text: #ffffff;
-  --color-text-muted: #cbd5e1;
-  --color-text-faint: #94a3b8;
+  --color-text-muted: #c6d6cf;
+  --color-text-faint: #8fa79d;
 
   /* --- Single accent --- */
   --color-accent: #d7ff4f;
@@ -38,8 +38,8 @@
   --color-info: #60a5fa;
 
   /* --- Type --- */
-  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter Variable", "Alexandria Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "Alexandria Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* --- Radii: near-rectangular by decree --- */
   --radius-none: 0px;
@@ -98,7 +98,7 @@
   /* Crisp, tactile instrument scrollbars — easily visible and draggable */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #4b4b5e rgba(255, 255, 255, 0.04);
+    scrollbar-color: #3b534b rgba(255, 255, 255, 0.04);
   }
 
   ::-webkit-scrollbar {
@@ -109,15 +109,15 @@
     background: rgba(255, 255, 255, 0.03);
   }
   ::-webkit-scrollbar-thumb {
-    background: #4b4b5e;
+    background: #3b534b;
     border: 2px solid var(--color-bg);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #686882;
+    background: #56766b;
   }
   ::-webkit-scrollbar-thumb:active {
-    background: #818cf8;
+    background: var(--color-accent-dim);
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
@@ -136,11 +136,42 @@
     color: var(--color-text-muted);
   }
 
-  /* 1px hairline grid backdrop for empty regions */
+  /* Arabic letters join, so tracking and capitals do not apply */
+  [dir="rtl"] .label-mono {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* Dot-matrix backdrop for empty regions */
   .grid-backdrop {
-    background-image: linear-gradient(to right, #181822 1px, transparent 1px),
-      linear-gradient(to bottom, #181822 1px, transparent 1px);
-    background-size: 32px 32px;
+    background-image: radial-gradient(circle, #24352f 1px, transparent 1.5px);
+    background-size: 24px 24px;
+  }
+
+  /* Accent brackets on two corners of a readout */
+  .corner-marks {
+    position: relative;
+  }
+  .corner-marks::before,
+  .corner-marks::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 0 solid var(--color-accent);
+    pointer-events: none;
+  }
+  .corner-marks::before {
+    inset-block-start: -1px;
+    inset-inline-start: -1px;
+    border-block-start-width: 2px;
+    border-inline-start-width: 2px;
+  }
+  .corner-marks::after {
+    inset-block-end: -1px;
+    inset-inline-end: -1px;
+    border-block-end-width: 2px;
+    border-inline-end-width: 2px;
   }
 
   /* Terminal caret — used only while a job poll is actually live */

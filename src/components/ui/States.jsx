@@ -77,8 +77,8 @@ function StateFrame({
     >
       <div
         className={cn(
-          "flex w-full flex-col gap-3 border border-border bg-surface",
-          large ? "max-w-md p-6" : "max-w-sm p-4",
+          "corner-marks flex w-full flex-col gap-3 border border-border bg-surface",
+          large ? "max-w-md p-7" : "max-w-sm p-5",
         )}
       >
         <div className="flex items-baseline justify-between gap-3">
@@ -95,7 +95,7 @@ function StateFrame({
           <p
             className={cn(
               "text-pretty font-medium leading-snug text-text",
-              large ? "text-base font-semibold" : "text-[13px]",
+              large ? "text-lg font-semibold" : "text-sm",
             )}
           >
             {title}
@@ -104,7 +104,7 @@ function StateFrame({
             <p
               className={cn(
                 "text-pretty leading-relaxed text-text-muted",
-                large ? "text-sm" : "text-xs",
+                large ? "text-sm" : "text-[13px]",
               )}
             >
               {description}

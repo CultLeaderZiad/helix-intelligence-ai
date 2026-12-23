@@ -19,9 +19,10 @@ export function Sidebar({ className = "", onOpenCommand = null, onNavigate = nul
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [tourError, setTourError] = useState(false)
+  /** @type {{ path: string, text: string, icon: import("react").ElementType, divider?: boolean }[]} */
   const links = [
     ...visibleSections(user?.feature_flags).map((section) => ({ ...section, text: t(section.key, section.label) })),
-    { path: "/access", text: t("accessUsage"), icon: KeyRound },
+    { path: "/access", divider: true, text: t("accessUsage"), icon: KeyRound },
     { path: "/docs", text: t("docsNavigation"), icon: BookOpen },
     { path: "/knowledge", text: t("knowledgeNavigation", "Knowledge base"), icon: Library },
     { path: "/support", text: t("supportNavigation"), icon: MessageSquare },
@@ -51,10 +52,10 @@ export function Sidebar({ className = "", onOpenCommand = null, onNavigate = nul
       </NavLink>
       <div className="flex-1 space-y-1 overflow-y-auto p-2">
         <p className={cn("label-mono px-2 py-2 text-text-faint", rail && "max-md:hidden")}>{t("workspaceNavigation")}</p>
-        {onOpenCommand && <button type="button" onClick={onOpenCommand} aria-label={t("searchAction")} title={t("searchAction")} className={cn("flex w-full items-center gap-2 px-2 py-2 text-start text-sm text-text-muted hover:text-text", rail && "max-md:h-10 max-md:justify-center max-md:px-0")}><Search className={cn("h-4 w-4 shrink-0", rail ? "md:hidden" : "hidden")} aria-hidden="true" /><span className={cn(rail && "max-md:hidden")}>{t("searchAction")}</span></button>}
-        {links.map(({ path, text, icon: Icon }) => (
+        {onOpenCommand && <button type="button" onClick={onOpenCommand} aria-label={t("searchAction")} title={t("searchAction")} className={cn("flex w-full items-center gap-2 px-2 py-2 text-start text-sm text-text-muted hover:text-text", rail && "max-md:h-10 max-md:justify-center max-md:px-0")}><Search className={"h-4 w-4 shrink-0"} aria-hidden="true" /><span className={cn(rail && "max-md:hidden")}>{t("searchAction")}</span></button>}
+        {links.map(({ path, text, icon: Icon, divider }) => (
           <NavLink key={path} to={path} title={rail ? text : undefined} id={path === "/discover" ? "tour-discover-nav" : undefined}
-            className={({ isActive }) => cn("flex items-center gap-2 rounded-sm px-2 py-2 text-sm", rail && "max-md:h-10 max-md:justify-center max-md:px-0", isActive ? "bg-surface-3 font-semibold text-text" : "text-text-muted hover:bg-surface-2 hover:text-text")}>
+            className={({ isActive }) => cn("relative flex items-center gap-2 rounded-sm px-2 py-2 text-sm transition-colors duration-150", divider && "mt-3 before:absolute before:inset-x-0 before:-top-2 before:h-px before:bg-border", rail && "max-md:h-10 max-md:justify-center max-md:px-0", isActive ? "bg-surface-3 font-semibold text-text after:absolute after:inset-y-1.5 after:start-0 after:w-0.5 after:bg-accent [&>svg]:text-accent" : "text-text-muted hover:bg-surface-2 hover:text-text")}>
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span className={cn(rail && "max-md:sr-only")}>{text}</span>
           </NavLink>
         ))}

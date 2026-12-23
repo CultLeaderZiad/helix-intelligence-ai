@@ -456,7 +456,7 @@ export function AgentPage() {
 
       {turns.length === 0 && !pending ? (
         <div className="text-center">
-          <h1 className="text-balance text-3xl font-semibold tracking-tight text-text sm:text-4xl">{c.heroTitle}</h1>
+          <h1 className="text-balance text-3xl font-semibold tracking-tight text-text sm:text-4xl rtl:leading-[1.5] rtl:tracking-normal">{c.heroTitle}</h1>
           <p className="mx-auto mt-2 max-w-xl text-sm text-text-muted">{c.intro}</p>
         </div>
       ) : null}
@@ -468,7 +468,7 @@ export function AgentPage() {
       <div className="relative min-w-0">
         {menu ? (
           <div role="listbox" aria-label={c.mention}
-            className="absolute bottom-full left-0 z-20 mb-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-white/10 bg-[#1c1c1c] p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)]">
+            className="absolute bottom-full left-0 z-20 mb-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-white/10 bg-surface-2 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)]">
             {menu.loading && menu.items.length === 0 ? <p className="px-3 py-3 text-xs text-white/50">{c.mentionLoading}</p> : null}
             {!menu.loading && menu.items.length === 0 ? <p className="px-3 py-3 text-xs text-white/50">{c.mentionNone}</p> : null}
             {menu.items.map((item, i) => (
@@ -500,7 +500,7 @@ export function AgentPage() {
         ) : null}
 
         <PromptBox
-          className="w-full rounded-[24px] border-[1.5px] border-accent/80 bg-[#0d0d10] pt-1 caret-accent transition-[border-color,box-shadow] duration-200 focus-within:border-accent focus-within:shadow-[0_0_0_4px_var(--color-accent-wash)]"
+          className="w-full rounded-[24px] border-[1.5px] border-accent/80 bg-surface pt-1 caret-accent transition-[border-color,box-shadow] duration-200 focus-within:border-accent focus-within:shadow-[0_0_0_4px_var(--color-accent-wash)]"
           minHeight={fresh ? 72 : 24}
           tapEffort={effortId}
           value={value}
@@ -529,7 +529,7 @@ export function AgentPage() {
               <span className="relative shrink-0">
                 <select aria-label={c.effortLabel} value={effortId} onChange={(event) => setEffortId(event.target.value)}
                   className="h-8 cursor-pointer appearance-none rounded-full border border-white/15 bg-transparent ps-3 pe-8 text-[13px] text-white/85 outline-none transition hover:border-white/30 focus-visible:ring-2 focus-visible:ring-white/30">
-                  {efforts.map((effort) => <option key={effort.id} value={effort.id} className="bg-[#1c1c1c] text-white">{effort.label}</option>)}
+                  {efforts.map((effort) => <option key={effort.id} value={effort.id} className="bg-surface-2 text-white">{effort.label}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 text-white/55" aria-hidden="true" />
               </span>

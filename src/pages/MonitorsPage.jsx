@@ -24,77 +24,74 @@ import { useMonitors } from "@/hooks/useMonitors"
 import { useSearchContext } from "@/context/SearchContext"
 import { SavedDraftsModal } from "@/components/SavedDraftsModal"
 import { useW8Copy } from "@/i18n/w8Product"
+import { useMonitorsCopy } from "@/i18n/monitors"
 
-const CADENCES = [
-  { value: "every_6h", label: "Every 6 hours" },
-  { value: "every_12h", label: "Every 12 hours" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-]
+const CADENCES = ["every_6h", "every_12h", "daily", "weekly"]
 
 const EVENT_META = {
-  new_ad: { label: "New ad", tone: "success", icon: Sparkles },
-  copy_changed: { label: "Copy changed", tone: "warning", icon: PenLine },
-  killed_ad: { label: "Stopped", tone: "danger", icon: CircleSlash },
+  new_ad: { tone: "success", icon: Sparkles },
+  copy_changed: { tone: "warning", icon: PenLine },
+  killed_ad: { tone: "danger", icon: CircleSlash },
 }
 
-function formatWhen(value) {
+function formatWhen(value, c) {
   if (!value) return "—"
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return "—"
   const diffMs = date.getTime() - Date.now()
   const absMin = Math.round(Math.abs(diffMs) / 60000)
-  if (absMin < 1) return "now"
-  if (absMin < 60) return diffMs > 0 ? `in ${absMin}m` : `${absMin}m ago`
+  if (absMin < 1) return c.now
+  if (absMin < 60) return c.minutes(absMin, diffMs > 0)
   const hours = Math.round(absMin / 60)
-  if (hours < 48) return diffMs > 0 ? `in ${hours}h` : `${hours}h ago`
+  if (hours < 48) return c.hours(hours, diffMs > 0)
   return date.toLocaleDateString()
 }
 
 function RunSummary({ monitor }) {
+  const c = useMonitorsCopy()
   const run = monitor.last_run
   if (!run) {
-    return <span className="text-text-faint">Waiting for its first run</span>
+    return <span className="text-text-faint">{c.waiting}</span>
   }
   if (run.status === "running") {
-    return <span className="text-accent">Running now…</span>
+    return <span className="text-accent">{c.running}</span>
   }
   if (run.status === "skipped") {
-    return <span className="text-warning">Skipped — {run.error || run.skipped_reason}</span>
+    return <span className="text-warning">{c.skipped}: {run.error || run.skipped_reason}</span>
   }
   if (run.status === "failed") {
-    return <span className="text-danger">Last run failed — {run.error}</span>
+    return <span className="text-danger">{c.failed}: {run.error}</span>
   }
   if (run.is_baseline) {
     return (
       <span className="text-text-muted">
-        Baseline recorded from {run.creatives_seen} ads. Changes are reported from the next run.
+        {c.baseline(run.creatives_seen)}
       </span>
     )
   }
   if (run.skipped_reason === "empty_result") {
     return (
       <span className="text-warning">
-        Last run returned no ads, so nothing was compared. Reported as inconclusive rather than
-        treating every ad as stopped.
+        {c.inconclusive}
       </span>
     )
   }
   const total = run.new_count + run.changed_count + run.killed_count
   if (total === 0) {
-    return <span className="text-text-muted">No changes across {run.creatives_seen} ads</span>
+    return <span className="text-text-muted">{c.noChanges(run.creatives_seen)}</span>
   }
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {run.new_count > 0 ? <Tag className="" tone="success">{run.new_count} new</Tag> : null}
-      {run.changed_count > 0 ? <Tag className="" tone="warning">{run.changed_count} changed</Tag> : null}
-      {run.killed_count > 0 ? <Tag className="" tone="danger">{run.killed_count} stopped</Tag> : null}
-      <span className="text-text-faint">of {run.creatives_seen} ads</span>
+      {run.new_count > 0 ? <Tag className="" tone="success">{c.newCount(run.new_count)}</Tag> : null}
+      {run.changed_count > 0 ? <Tag className="" tone="warning">{c.changedCount(run.changed_count)}</Tag> : null}
+      {run.killed_count > 0 ? <Tag className="" tone="danger">{c.stoppedCount(run.killed_count)}</Tag> : null}
+      <span className="text-text-faint">{c.ofAds(run.creatives_seen)}</span>
     </span>
   )
 }
 
 function CreateMonitorForm({ onCreate, busy, initialQuery = "" }) {
+  const c = useMonitorsCopy()
   const [query, setQuery] = useState(initialQuery || "")
   const [cadence, setCadence] = useState("daily")
   const [notifyEmail, setNotifyEmail] = useState(false)
@@ -125,18 +122,19 @@ function CreateMonitorForm({ onCreate, busy, initialQuery = "" }) {
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Brand or keyword you want to watch"
+        placeholder={c.placeholder}
+        aria-label={c.placeholder}
         className="h-8 min-w-[240px] flex-1 rounded-sm border border-border bg-surface-2 px-2.5 text-xs text-text placeholder:text-text-faint focus:border-border-strong focus:outline-none"
       />
       <select
         value={cadence}
-        aria-label="Monitoring check cadence"
+        aria-label={c.cadenceLabel}
         onChange={(e) => setCadence(e.target.value)}
         className="h-8 rounded-sm border border-border bg-surface-2 px-2 text-xs text-text focus:outline-none"
       >
-        {CADENCES.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
+        {CADENCES.map((value) => (
+          <option key={value} value={value}>
+            {c.cadences[value]}
           </option>
         ))}
       </select>
@@ -147,17 +145,18 @@ function CreateMonitorForm({ onCreate, busy, initialQuery = "" }) {
           onChange={(e) => setNotifyEmail(e.target.checked)}
           className="accent-accent"
         />
-        Email me
+        {c.emailMe}
       </label>
       <Button type="submit" size="sm" variant="primary" disabled={busy || !query.trim()}>
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        Add monitor
+        {c.add}
       </Button>
     </form>
   )
 }
 
 function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
+  const c = useMonitorsCopy()
   const paused = monitor.status === "paused"
   const running = monitor.last_run?.status === "running"
 
@@ -169,18 +168,18 @@ function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/monitors/${monitor.id}`} className="text-[13px] font-medium text-text underline-offset-2 hover:underline" title="Open the competitor dashboard">{monitor.name}</Link>
-        <Tag className="" tone={paused ? "default" : "accent"}>{paused ? "Paused" : monitor.cadence.replace("_", " ")}</Tag>
-        {monitor.notify_email ? <Tag className="" tone="info">Email</Tag> : null}
-        <span className="ml-auto font-mono text-[11px] text-text-faint">
-          {paused ? "—" : `Next ${formatWhen(monitor.next_run_at)}`}
+        <Link to={`/monitors/${monitor.id}`} className="text-[13px] font-medium text-text underline-offset-2 hover:underline" title={c.open}>{monitor.name}</Link>
+        <Tag className="" tone={paused ? "default" : "accent"}>{paused ? c.paused : c.cadences[monitor.cadence] ?? monitor.cadence.replace("_", " ")}</Tag>
+        {monitor.notify_email ? <Tag className="" tone="info">{c.email}</Tag> : null}
+        <span className="ms-auto font-mono text-[11px] text-text-faint">
+          {paused ? "—" : c.next(formatWhen(monitor.next_run_at, c))}
         </span>
         <div className="flex items-center gap-1">
           <Button
             size="icon-sm"
             variant="ghost"
-            title="Run now"
-            aria-label={`Run monitor for ${monitor.name} now`}
+            title={c.run}
+            aria-label={c.runFor(monitor.name)}
             disabled={running}
             onClick={() => onRun(monitor.id)}
           >
@@ -189,8 +188,8 @@ function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
           <Button
             size="icon-sm"
             variant="ghost"
-            title={paused ? "Resume" : "Pause"}
-            aria-label={paused ? `Resume monitor for ${monitor.name}` : `Pause monitor for ${monitor.name}`}
+            title={paused ? c.resume : c.pause}
+            aria-label={paused ? c.resumeFor(monitor.name) : c.pauseFor(monitor.name)}
             onClick={() => onToggle(monitor)}
           >
             {paused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -198,8 +197,8 @@ function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
           <Button
             size="icon-sm"
             variant="ghost"
-            title="Delete"
-            aria-label={`Delete monitor for ${monitor.name}`}
+            title={c.remove}
+            aria-label={c.removeFor(monitor.name)}
             onClick={() => onDelete(monitor)}
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -221,7 +220,8 @@ function MonitorRow({ monitor, onRun, onToggle, onDelete, focused }) {
 }
 
 function EventRow({ event }) {
-  const meta = EVENT_META[event.type] ?? { label: event.type, tone: "default", icon: Eye }
+  const c = useMonitorsCopy()
+  const meta = EVENT_META[event.type] ?? { tone: "default", icon: Eye }
   const Icon = meta.icon
   const previous = event.previous
 
@@ -230,20 +230,20 @@ function EventRow({ event }) {
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-faint" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Tag className="" tone={meta.tone}>{meta.label}</Tag>
-          <span className="font-mono text-[11px] text-text-faint">{formatWhen(event.created_at)}</span>
+          <Tag className="" tone={meta.tone}>{c.events[event.type] ?? event.type}</Tag>
+          <span className="font-mono text-[11px] text-text-faint">{formatWhen(event.created_at, c)}</span>
           {event.landing_domain ? (
             <span className="font-mono text-[11px] text-text-faint">{event.landing_domain}</span>
           ) : null}
         </div>
-        <p className="truncate text-[13px] text-text">{event.headline || "(no headline)"}</p>
+        <p className="truncate text-[13px] text-text">{event.headline || c.noHeadline}</p>
         {event.body ? (
           <p className="line-clamp-2 text-xs text-text-muted">{event.body}</p>
         ) : null}
         {event.type === "copy_changed" && previous ? (
-          <div className="mt-0.5 flex flex-col gap-0.5 border-l-2 border-border pl-2">
+          <div className="mt-0.5 flex flex-col gap-0.5 border-s-2 border-border ps-2">
             <p className="line-clamp-2 text-[11px] text-text-faint line-through">
-              {previous.body || previous.headline || "(was empty)"}
+              {previous.body || previous.headline || c.wasEmpty}
             </p>
             <p className="line-clamp-2 text-[11px] text-text-muted">{event.body || event.headline}</p>
           </div>
@@ -256,6 +256,7 @@ function EventRow({ event }) {
 export function MonitorsPage() {
   const navigate = useNavigate()
   const w8 = useW8Copy()
+  const c = useMonitorsCopy()
   const [searchParams] = useSearchParams()
   const focusId = searchParams.get("id")
   const { latestSearch } = useSearchContext()
@@ -303,7 +304,7 @@ export function MonitorsPage() {
       updateMonitor(monitor.id, { status: nextStatus }),
     )
     if (ok) {
-      showToast(`Monitor ${nextStatus === "paused" ? "paused" : "resumed"}`)
+      showToast(nextStatus === "paused" ? c.pausedToast : c.resumedToast)
     }
   }
 
@@ -316,7 +317,7 @@ export function MonitorsPage() {
     const targetQuery = deleteTarget.query
     const ok = await guard(() => deleteMonitor(deleteTarget.id))
     if (ok) {
-      showToast(`Monitor for "${targetQuery}" deleted successfully`)
+      showToast(c.deletedToast(targetQuery))
       setDeleteTarget(null)
     }
   }
@@ -324,8 +325,8 @@ export function MonitorsPage() {
   return (
     <div className="w-full flex-1 flex flex-col font-sans">
       <BreadcrumbBar
-        trail={["Helix", "Monitors", "Scheduled Competitor Watches"]}
-        meta={`${activeCount} active · ${events.length} recent changes`}
+        trail={c.trail}
+        meta={c.meta(activeCount, events.length)}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -335,10 +336,10 @@ export function MonitorsPage() {
               className="flex items-center gap-1 text-xs text-text hover:border-accent"
             >
               <Bookmark className="w-3.5 h-3.5 text-accent" />
-              Saved Drafts & Searches
+              {c.drafts}
             </Button>
             <Button size="xs" variant="outline" onClick={() => refresh()}>
-              Refresh
+              {c.refresh}
             </Button>
           </div>
         }
@@ -350,7 +351,7 @@ export function MonitorsPage() {
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-accent animate-pulse" />
               <span className="text-xs font-mono text-text">
-                Active search from Discover: <strong className="text-accent font-bold">"{latestSearch.query}"</strong>
+                {c.activeSearch} <strong className="text-accent font-bold">"{latestSearch.query}"</strong>
               </span>
             </div>
             <Button
@@ -366,12 +367,12 @@ export function MonitorsPage() {
                     notify_email: false,
                   })
                 )
-                if (ok) showToast(`Monitor for "${latestSearch.query}" created successfully`)
+                if (ok) showToast(c.createdToast(latestSearch.query))
               }}
               disabled={busy}
               className="text-xs font-mono"
             >
-              + Watch "{latestSearch.query}" Daily
+              {c.watchDaily(latestSearch.query)}
             </Button>
           </div>
         ) : null}
@@ -385,9 +386,9 @@ export function MonitorsPage() {
 
         <Panel>
           <PanelHeader>
-            <PanelTitle>New monitor</PanelTitle>
+            <PanelTitle>{c.newMonitor}</PanelTitle>
             <span className="font-mono text-[11px] text-text-faint">
-              Each run costs the same as one Discover search
+              {c.cost}
             </span>
           </PanelHeader>
           <PanelBody>
@@ -395,28 +396,28 @@ export function MonitorsPage() {
               initialQuery={selectedQuery}
               onCreate={async (p) => {
                 const ok = await guard(() => createMonitor(p))
-                if (ok) showToast(`Monitor for "${p.query}" created successfully`)
+                if (ok) showToast(c.createdToast(p.query))
                 return ok
               }}
               busy={busy}
             />
             {actionError ? (
               <div className="mt-3 p-2.5 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
-                {actionError?.response?.data?.detail || actionError.message || "That action could not be completed."}
+                {actionError?.response?.data?.detail || actionError.message || c.actionFailed}
               </div>
             ) : null}
           </PanelBody>
         </Panel>
 
         {error ? (
-          <ErrorState className="" description="Monitor data could not be loaded. Retry to reload the monitors." error={error} onRetry={() => refresh()} />
+          <ErrorState className="" description={c.loadFailed} error={error} onRetry={() => refresh()} />
         ) : loading ? (
           <SkeletonRows rows={4} />
         ) : (
           <>
             <Panel>
               <PanelHeader>
-                <PanelTitle>Monitors</PanelTitle>
+                <PanelTitle>{c.list}</PanelTitle>
               </PanelHeader>
               {monitors.length > 0 ? (
                 <p className="border-b border-border px-4 py-2 text-[11px] leading-relaxed text-text-faint">{w8.monitorsDigestNote}</p>
@@ -444,7 +445,7 @@ export function MonitorsPage() {
                       focused={m.id === focusId}
                       onRun={async (id) => {
                         const ok = await guard(() => runNow(id))
-                        if (ok) showToast(`Run scheduled for "${m.query}"`)
+                        if (ok) showToast(c.scheduledToast(m.query))
                       }}
                       onToggle={handleToggle}
                       onDelete={handleDelete}
@@ -456,15 +457,15 @@ export function MonitorsPage() {
 
             <Panel>
               <PanelHeader>
-                <PanelTitle>Change feed</PanelTitle>
-                <span className="font-mono text-[11px] text-text-faint">{events.length} events</span>
+                <PanelTitle>{c.feed}</PanelTitle>
+                <span className="font-mono text-[11px] text-text-faint">{c.eventCount(events.length)}</span>
               </PanelHeader>
               {events.length === 0 ? (
                 <EmptyState action={null}
                   icon={Sparkles}
-                  status="no changes yet"
-                  title="Nothing has changed yet"
-                  description="The first run of a monitor records a baseline and reports nothing. From the second run onward, anything that differs shows up here."
+                  status={c.feedEmptyStatus}
+                  title={c.feedEmptyTitle}
+                  description={c.feedEmptyBody}
                 />
               ) : (
                 <div className="flex flex-col">
@@ -480,9 +481,9 @@ export function MonitorsPage() {
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
-        title="Delete Monitor"
-        description={`Are you sure you want to delete the competitor monitor for "${deleteTarget?.query}"? All change history and baseline snapshots will be permanently removed.`}
-        confirmText="Delete Monitor"
+        title={c.deleteTitle}
+        description={c.deleteBody(deleteTarget?.query)}
+        confirmText={c.deleteTitle}
         variant="danger"
         isBusy={busy}
         onConfirm={confirmDelete}

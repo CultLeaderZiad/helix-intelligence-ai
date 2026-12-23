@@ -11,7 +11,7 @@ export function BreadcrumbBar({ trail = [], meta = null, actions = null, classNa
   return (
     <div
       className={cn(
-        "sticky top-11 md:top-0 z-20 flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-4 shadow-xs select-none",
+        "sticky top-11 min-[560px]:top-0 z-20 flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-4 shadow-xs select-none",
         className,
       )}
     >
@@ -48,9 +48,9 @@ export function BreadcrumbBar({ trail = [], meta = null, actions = null, classNa
         </>
       ) : null}
 
-      <div className="ml-auto flex items-center gap-2.5">
+      <div className="ms-auto flex shrink-0 items-center gap-2.5">
         {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
-        <LanguageSwitcher />
+        <LanguageSwitcher compact />
       </div>
     </div>
   )

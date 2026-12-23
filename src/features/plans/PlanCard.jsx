@@ -21,7 +21,7 @@ export function formatPrice(value) {
  * }} props
  */
 export function PlanCard({ badge, status, name, price, period, tagline, trialNote, features, cta, to, onSelect, busy = false, highlight, secondary, unavailable = false }) {
-  const ctaClass = `inline-flex min-h-12 w-full items-center justify-center rounded px-4 text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${
+  const ctaClass = `inline-flex min-h-12 w-full items-center justify-center rounded px-4 in-[.site]:rounded-full text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${
     highlight ? "bg-accent text-black hover:bg-white" : "border border-border-strong text-text hover:bg-surface-3"
   }`
   return (
@@ -64,7 +64,7 @@ export function PlanCard({ badge, status, name, price, period, tagline, trialNot
           </Link>
         )}
         {secondary ? (
-          <Link to={secondary.to} className="inline-flex w-full items-center justify-center min-h-12 rounded border border-border-strong px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-3">
+          <Link to={secondary.to} className="inline-flex w-full items-center justify-center min-h-12 rounded border in-[.site]:rounded-full border-border-strong px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-3">
             {secondary.label}
           </Link>
         ) : null}

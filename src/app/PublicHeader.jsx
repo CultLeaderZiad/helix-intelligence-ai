@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext"
 import { useLanguage } from "@/context/LanguageContext"
 import { LanguageSwitcher } from "@/components/LanguageSwitcher"
 import PillNav from "@/components/ui/PillNav"
+import { useIsBelowLg } from "@/hooks/useMediaQuery"
 import { UpdatesBanner } from "@/components/UpdatesBanner"
 import { useW8Copy } from "@/i18n/w8Product"
 import { usePricingCopy } from "@/i18n/pricing"
@@ -32,6 +33,8 @@ export function PublicHeader() {
   const c = useW8Copy()
   const pricing = usePricingCopy()
   const { pathname } = useLocation()
+  // Language and sign-in sit beside the bar only from lg; below it they live in the folded menu.
+  const folded = useIsBelowLg()
 
   const product = pathname === "/" ? "#product" : "/#product"
   const items = [
@@ -72,6 +75,7 @@ export function PublicHeader() {
               menuItems={menuItems}
               activeHref={pathname === "/" ? product : pathname}
               linkComponent={NavLink}
+              collapse={folded ? "always" : "auto"}
               size="lg"
               surface="solid"
               itemStyle="pill"
