@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
+import { useSearchParams } from "react-router-dom"
 import { MessageSquare, Shield, Bug, Sparkles, Send, RefreshCw } from "lucide-react"
 import { adminService, supportService } from "../../services"
 import { useLanguage } from "@/context/LanguageContext"
@@ -17,13 +18,17 @@ export function SupportAdminPage() {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
 
+  const [params] = useSearchParams()
+  const linkedTicketId = params.get("ticket_id")
+  const openIdRef = useRef(null)
+
   const loadTickets = async () => {
     setIsLoading(true)
     setError(null)
     try {
       const data = await adminService.listSupportTickets(statusFilter, typeFilter)
       setTickets(Array.isArray(data) ? data : [])
-      if (data && data.length > 0 && !selectedTicketId) {
+      if (data && data.length > 0 && !openIdRef.current) {
         loadDetails(data[0].id)
       }
     } catch (err) {
@@ -35,18 +40,41 @@ export function SupportAdminPage() {
   }
 
   const loadDetails = async (id) => {
+    openIdRef.current = id
     setSelectedTicketId(id)
     try {
       const details = await supportService.getTicket(id)
-      setTicketDetails(details)
+      if (openIdRef.current === id) setTicketDetails(details)
     } catch (err) {
       console.error("Failed to load ticket details:", err)
       setError(adminMessage(lang, "Failed to load ticket details."))
     }
   }
 
+  // Runs before the list loads, so the ticket a notification links to is the one that opens.
   useEffect(() => {
+    if (linkedTicketId) loadDetails(linkedTicketId)
+  }, [linkedTicketId])
+
+  useEffect(() => {
+    let live = true
     loadTickets()
+    // New tickets and replies appear without a reload; a failed refresh changes nothing on screen.
+    const timer = setInterval(async () => {
+      if (document.hidden) return
+      const open = openIdRef.current
+      const [list, details] = await Promise.allSettled([
+        adminService.listSupportTickets(statusFilter, typeFilter),
+        open ? supportService.getTicket(open) : Promise.resolve(null),
+      ])
+      if (!live) return
+      if (list.status === "fulfilled" && Array.isArray(list.value)) setTickets(list.value)
+      if (details.status === "fulfilled" && details.value && openIdRef.current === open) {
+        const fresh = details.value
+        setTicketDetails((shown) => (shown && (shown.replies?.length ?? 0) > (fresh.replies?.length ?? 0) ? shown : fresh))
+      }
+    }, 15000)
+    return () => { live = false; clearInterval(timer) }
   }, [statusFilter, typeFilter])
 
   const handleReply = async (e) => {
@@ -161,7 +189,7 @@ export function SupportAdminPage() {
                   <button
                     key={t.id}
                     onClick={() => loadDetails(t.id)}
-                    className={`w-full p-3.5 rounded-xl border text-left transition-all ${
+                    className={`w-full p-3.5 rounded-xl border text-start transition-all ${
                       isSelected
                         ? "bg-slate-800/90 border-indigo-500/50 shadow-md ring-1 ring-indigo-500/20"
                         : "bg-slate-900/40 border-slate-800/60 hover:bg-slate-800/50 hover:border-slate-700"
@@ -239,7 +267,7 @@ export function SupportAdminPage() {
                 {/* User Original Message */}
                 <div className="p-4 rounded-xl bg-slate-800/40 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="font-semibold text-teal-400">{ticketDetails.user_email} (Creator)</span>
+                    <span className="font-semibold text-teal-400">{ticketDetails.user_email} ({adminMessage(lang, "Ticket owner")})</span>
                     <span>{formatAdminDateTime(ticketDetails.created_at, lang)}</span>
                   </div>
                   <p className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
@@ -258,8 +286,8 @@ export function SupportAdminPage() {
                     key={r.id}
                     className={`p-4 rounded-xl border space-y-2 ${
                       r.is_admin
-                        ? "bg-indigo-950/20 border-indigo-500/30 ml-4"
-                        : "bg-slate-800/40 border-slate-800 mr-4"
+                        ? "bg-indigo-950/20 border-indigo-500/30 ms-4"
+                        : "bg-slate-800/40 border-slate-800 me-4"
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs">

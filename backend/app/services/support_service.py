@@ -70,7 +70,7 @@ async def create_ticket(
     context_data: Optional[Dict[str, Any]] = None
 ) -> SupportTicket:
     # Find user's org
-    org = (await db.execute(select(Organization).where(Organization.owner_id == user.id))).scalar_one_or_none()
+    org = (await db.execute(select(Organization).where(Organization.owner_id == user.id).order_by(Organization.id))).scalars().first()
     org_id = org.id if org else None
 
     ticket = SupportTicket(
