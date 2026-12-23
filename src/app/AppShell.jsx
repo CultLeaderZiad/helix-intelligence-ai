@@ -66,13 +66,14 @@ export function AppShell({ children }) {
 
       <div className="flex min-h-0 flex-1">
         <Sidebar
-          className="hidden md:flex"
+          rail
+          className="hidden min-[560px]:flex"
           onOpenCommand={() => setCommandOpen(true)}
         />
 
         {/* Mobile Navigation Drawer with Backdrop Blur and Escape Handling */}
         {navOpen ? (
-          <div ref={drawerRef} className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label={t("primaryNavigation")}>
+          <div ref={drawerRef} className="fixed inset-0 z-50 flex min-[560px]:hidden" role="dialog" aria-modal="true" aria-label={t("primaryNavigation")}>
             <div
               className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity duration-200"
               onClick={() => setNavOpen(false)}
@@ -119,7 +120,7 @@ export function AppShell({ children }) {
 
         <main id="main-content" tabIndex={-1} ref={mainRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none">
           {/* Mobile Sticky Top Header — stays anchored while scrolling */}
-          <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-md px-2.5 md:hidden">
+          <div className="sticky top-0 z-30 flex h-11 shrink-0 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-md px-2.5 min-[560px]:hidden">
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
