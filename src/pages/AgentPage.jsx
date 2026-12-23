@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { AtSign, Check, ChevronDown, History, Sparkles, X } from "lucide-react"
+import { AtSign, Check, ChevronDown, History, MessageSquarePlus, Sparkles, X } from "lucide-react"
 import agentService from "@/services/api/agentService.api"
 import { useLanguage } from "@/context/LanguageContext"
 import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
 import { ConversationHistory } from "@/features/agent/ConversationHistory"
-import { RichText } from "@/features/agent/RichText"
+import { AnswerCard } from "@/features/agent/AnswerCard"
 import { HISTORY_COPY } from "@/features/agent/historyCopy"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { DraftsFolder } from "@/features/library/DraftsFolder"
@@ -28,6 +28,15 @@ export const AGENT_COPY = {
     genUsage: (u, c) => `${u} of ${c} generations used today`,
     socialUsage: (u, c) => `${u} of ${c} social searches used today`,
     sources: "Sources",
+    sourceGuide: "Helix guide",
+    sourceAd: "Ad",
+    sourcePost: "Post",
+    moreSources: (n) => `Show ${n} more`,
+    views: "views",
+    likes: "likes",
+    comments: "comments",
+    copy: "Copy",
+    copied: "Copied",
     attached: "Based on",
     approve: "Approve",
     approved: "Done",
@@ -83,6 +92,15 @@ export const AGENT_COPY = {
     genUsage: (u, c) => `استُخدم ${u} من ${c} توليد اليوم`,
     socialUsage: (u, c) => `استُخدم ${u} من ${c} بحث سوشيال اليوم`,
     sources: "المصادر",
+    sourceGuide: "دليل Helix",
+    sourceAd: "إعلان",
+    sourcePost: "منشور",
+    moreSources: (n) => `عرض ${n} أخرى`,
+    views: "مشاهدة",
+    likes: "إعجاب",
+    comments: "تعليق",
+    copy: "نسخ",
+    copied: "تم النسخ",
     attached: "بناءً على",
     approve: "موافقة",
     approved: "تم",
@@ -364,55 +382,77 @@ export function AgentPage() {
 
   const folderBeside = useMediaQuery("(min-width: 1280px)")
   const fresh = turns.length === 0 && !pending
+  const lastTurnRef = useRef(null)
+  const lastTurn = turns[turns.length - 1]
+  // A new question, then its answer, starts at the top of the screen so it reads from the first line.
+  useEffect(() => {
+    lastTurnRef.current?.scrollIntoView?.({ block: "start" })
+  }, [lastTurn?.id, Boolean(lastTurn?.a)])
+
+  const meta = (
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-text-faint">
+        <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-text hover:border-white/30 max-sm:min-h-10">
+          <History className="h-3.5 w-3.5" aria-hidden="true" /> {c.history}
+        </button>
+        {fresh ? null : (
+          <button type="button" onClick={newChat}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-text hover:border-white/30 max-sm:min-h-10">
+            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" /> {c.newChat}
+          </button>
+        )}
+        {limits ? (
+          <span className={fresh ? "" : "hidden sm:inline"}>{limits.messages_per_day >= UNLIMITED && limits.generations_per_day >= UNLIMITED ? c.unlimited : `${c.usage(limits.messages_used, limits.messages_per_day)} · ${c.genUsage(limits.generations_used, limits.generations_per_day)}`}{limits.social_per_day ? ` · ${c.socialUsage(limits.social_used, limits.social_per_day)}` : ""}</span>
+        ) : null}
+      </div>
+  )
+  const history = showHistory ? (
+        <ConversationHistory c={c} lang={lang} activeId={conversationId} refreshKey={historyTick} disabled={pending}
+          onOpen={(conversation) => { openConversation(conversation); setShowHistory(false) }}
+          onNew={() => { newChat(); setShowHistory(false) }} onRemoved={newChat} />
+      ) : null
 
   return (
-    <div className="@container w-full min-w-0 overflow-x-clip">
+    <div className={`@container w-full min-w-0 overflow-x-clip ${fresh ? "" : "flex flex-1 flex-col"}`}>
     {/* On wide screens the folder sits beside the box, so the column leaves the same room on both sides. */}
-    <div className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 p-4 sm:p-6 xl:max-w-[min(48rem,calc(100cqw-25rem))] ${fresh ? "pt-[10dvh] sm:pb-2 sm:pt-[max(2rem,calc(53dvh-11rem))]" : ""}`}>
-      <section className="flex flex-col gap-4" aria-live="polite">
-        {turns.map((t) => (
-          <div key={t.id} className="flex flex-col gap-2">
-            <p className="max-w-[85%] self-end rounded-lg bg-surface-2 px-3 py-2 text-sm text-text" dir="auto">{t.q}</p>
+    <div className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 p-4 sm:p-6 xl:max-w-[min(48rem,calc(100cqw-25rem))] ${fresh ? "pt-[10dvh] sm:pb-2 sm:pt-[max(2rem,calc(53dvh-11rem))]" : "flex-1 !pb-0"}`}>
+      <section className={fresh ? "contents" : "flex flex-1 flex-col gap-10"} aria-live="polite">
+        {turns.map((t, i) => (
+          <div key={t.id} ref={i === turns.length - 1 ? lastTurnRef : undefined} className="flex scroll-mt-16 flex-col gap-2 md:scroll-mt-6">
+            <p className="mb-2 max-w-[85%] self-end whitespace-pre-wrap rounded-2xl bg-surface-2 px-4 py-2.5 text-[15px] leading-6 text-text" dir="auto">{t.q}</p>
             {t.refs?.length ? (
               <p className="self-end text-xs text-text-muted">{c.attached}: {t.refs.map((r) => r.label).join(" · ")}</p>
             ) : null}
-            <div className="rounded-xl border border-border bg-surface/40 p-4">
-              {t.a ? (
-                <>
-                  <RichText text={t.a.answer} />
-                  {t.a.citations?.length ? (
-                    <p className="mt-2 text-xs text-text-muted">{c.sources}: {t.a.citations.map((x, i) => (
-                      <span key={`${x.type}:${x.id}`}>{i ? ", " : ""}{/^https:\/\//.test(x.url || "") ? (
-                        <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" dir="auto" className="underline hover:text-text">{x.label || x.id}</a>
-                      ) : `${x.type}:${x.id}`}</span>
-                    ))}</p>
-                  ) : null}
-                  {t.a.references_missing?.length ? <p className="mt-2 text-xs text-amber-200">{c.missing}</p> : null}
+            {t.a ? (
+              <AnswerCard answer={t.a} name={ASSISTANT_NAME} c={c}>
+                  {t.a.references_missing?.length ? <p className="text-xs text-amber-200">{c.missing}</p> : null}
                   {(t.a.proposals || []).map((p, j) => {
                     const key = `${t.id}-${j}`
                     return (
-                      <div key={key} className="mt-2 flex items-center justify-between gap-2 rounded border border-border px-3 py-2 text-xs">
+                      <div key={key} className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-sm">
                         <span dir="auto">{p.summary}</span>
                         <button type="button" disabled={done[key]} onClick={() => approve(key, p)}
-                          className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-semibold text-black disabled:opacity-60">
+                          className="inline-flex items-center gap-1 shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-black disabled:opacity-60">
                           <Check className="h-3 w-3" aria-hidden="true" /> {done[key] ? c.approved : c.approve}
                         </button>
                       </div>
                     )
                   })}
-                  <p className="mt-2 text-[11px] text-text-faint">{t.a.assistant || ASSISTANT_NAME} · {c.label}</p>
-                </>
-              ) : t.failed ? (
-                <p role="alert" className="text-sm text-rose-300">{t.failed}</p>
-              ) : (
-                <p role="status" className="text-sm text-text-muted">{c.analysing}</p>
-              )}
-            </div>
+              </AnswerCard>
+            ) : t.failed ? (
+              <p role="alert" className="text-sm text-rose-300">{t.failed}</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
+                  <Sparkles className="size-4 text-accent motion-safe:animate-pulse" aria-hidden="true" /><span>{c.analysing}</span>
+                </p>
+                {["w-11/12", "w-4/5", "w-3/5"].map((w) => <span key={w} aria-hidden="true" className={`h-3 rounded-full bg-surface-2 motion-safe:animate-pulse ${w}`} />)}
+              </div>
+            )}
           </div>
         ))}
       </section>
 
-      {error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : null}
 
       {turns.length === 0 && !pending ? (
         <div className="text-center">
@@ -421,6 +461,10 @@ export function AgentPage() {
         </div>
       ) : null}
 
+      {/* In a conversation the box stays at the bottom of the screen while the answers scroll behind it. */}
+      <div className={fresh ? "contents" : "sticky bottom-0 z-10 flex min-w-0 flex-col gap-3 bg-bg pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-bg before:to-transparent"}>
+      {fresh ? null : history}
+      {error ? <p role="alert" className="text-sm text-rose-300">{error}</p> : null}
       <div className="relative min-w-0">
         {menu ? (
           <div role="listbox" aria-label={c.mention}
@@ -496,7 +540,9 @@ export function AgentPage() {
             </>
           )}
         />
-        {folderBeside ? <div className="absolute bottom-1 start-full ms-5"><DraftsFolder /></div> : null}
+        {folderBeside ? <div className="absolute bottom-1 start-full ms-5"><DraftsFolder openUp={!fresh} /></div> : null}
+      </div>
+      {fresh ? null : meta}
       </div>
 
       {turns.length === 0 && !pending ? (
@@ -512,6 +558,7 @@ export function AgentPage() {
         </section>
       ) : null}
 
+      {fresh || params.get("ad") ? (
       <details className="rounded-2xl border border-border bg-surface/50 p-4" open={Boolean(params.get("ad"))}>
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-text">
           <Sparkles className="h-4 w-4" aria-hidden="true" /> {c.genTitle}
@@ -562,24 +609,14 @@ export function AgentPage() {
           </div>
         ) : null}
       </details>
-
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-text-faint">
-        <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-text hover:border-white/30 max-sm:min-h-10">
-          <History className="h-3.5 w-3.5" aria-hidden="true" /> {c.history}
-        </button>
-        {limits ? (
-          <span>{limits.messages_per_day >= UNLIMITED && limits.generations_per_day >= UNLIMITED ? c.unlimited : `${c.usage(limits.messages_used, limits.messages_per_day)} · ${c.genUsage(limits.generations_used, limits.generations_per_day)}`}{limits.social_per_day ? ` · ${c.socialUsage(limits.social_used, limits.social_per_day)}` : ""}</span>
-        ) : null}
-      </div>
-
-      {folderBeside ? null : <DraftsFolder className="flex justify-center" />}
-
-      {showHistory ? (
-        <ConversationHistory c={c} lang={lang} activeId={conversationId} refreshKey={historyTick} disabled={pending}
-          onOpen={(conversation) => { openConversation(conversation); setShowHistory(false) }}
-          onNew={() => { newChat(); setShowHistory(false) }} onRemoved={newChat} />
       ) : null}
+
+      {fresh ? meta : null}
+
+      {fresh && !folderBeside ? <DraftsFolder className="flex justify-center" /> : null}
+
+      {fresh ? history : null}
+
     </div>
     </div>
   )

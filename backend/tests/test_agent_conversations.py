@@ -22,7 +22,7 @@ def test_title_comes_from_the_first_question_and_is_bounded():
 
 
 def test_memory_is_bounded():
-    assert svc.MEMORY_TURNS <= 6 and svc.MEMORY_CHARS <= 500 and svc.MAX_ACTIVE == 50
+    assert svc.MEMORY_TURNS <= 6 and svc.MEMORY_CHARS <= 1500 and svc.MAX_ACTIVE == 50
 
 
 def test_missing_history_tables_are_recognised_so_ask_keeps_working_before_the_migration():

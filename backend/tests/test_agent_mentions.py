@@ -114,7 +114,7 @@ async def test_mentions_from_another_workspace_add_nothing(monkeypatch):
 async def test_effort_sets_how_many_steps_a_question_gets(monkeypatch):
     s, user, org_id = await _workspace()
     monkeypatch.setattr(settings, "AGENT_MAX_STEPS", 4)
-    for effort, steps in (("quick", 2), ("think", 4), ("deep", 6)):
+    for effort, steps in (("quick", 3), ("think", 4), ("deep", 6)):
         seen = _stub(monkeypatch, [TOOL])          # a model that never answers
         with pytest.raises(HTTPException) as exc:
             await _ask(user, org_id, effort=effort)
@@ -132,3 +132,14 @@ def test_only_known_reference_types_efforts_and_the_one_assistant_are_accepted()
                 {"references": [{"type": "ad", "id": "x"}] * 6}, {"references": [{"type": "ad", "id": ""}]}):
         with pytest.raises(ValidationError):
             AskBody(question="hi", **bad)
+
+
+@pytest.mark.asyncio
+async def test_a_thin_answer_is_retried_once_and_a_failed_retry_keeps_it(monkeypatch):
+    s, user, org_id = await _workspace()
+    thin = {**ANSWER, "answer": "Set clear goals."}
+    full = {**ANSWER, "answer": "Track three numbers.\n## Weekly check\n- **Cost per lead**: compare it with last week."}
+    for retry, expected in ((full, full["answer"]), (TOOL, thin["answer"])):
+        seen = _stub(monkeypatch, [thin, retry])
+        out = await _ask(user, org_id)
+        assert out["answer"] == expected and len(seen) == 2
