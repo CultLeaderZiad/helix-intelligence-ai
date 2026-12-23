@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.schemas.pricing import PlanLimits, PlanPricing
 from typing import List, Optional, Dict, Any
 
@@ -162,12 +162,22 @@ class AdminUserRow(BaseModel):
     plan_name: Optional[str] = None
     access_status: Optional[str] = None
     created_at: str
+    # Ask Helix social searches a day: the number in force, whether an admin set it, and today's use.
+    social_limit: Optional[int] = None
+    social_limit_custom: bool = False
+    social_used_today: int = 0
     is_suspended: Optional[bool] = False
     is_banned: Optional[bool] = False
     status: str = "active"
 
 class UserStatusUpdate(BaseModel):
     status: str # 'active' | 'suspended'
+
+class UserSocialLimitRequest(BaseModel):
+    limit: Optional[int] = Field(ge=0, le=200)  # required; null = back to the default
+
+class SocialSearchSwitchRequest(BaseModel):
+    enabled: bool
 
 class UserBanRequest(BaseModel):
     is_banned: bool
