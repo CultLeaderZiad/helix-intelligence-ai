@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it } from "vitest"
 import { Hero } from "../Hero"
-import { LoopsSection } from "../LoopsSection"
+import { ProductSection } from "../ProductSection"
 import { AccessSection } from "../AccessSection"
 import { LegalPage } from "../../../pages/LegalPage"
 import { LanguageProvider } from "../../../context/LanguageContext"
@@ -45,7 +45,7 @@ describe("W4 marketing and legal disclosures", () => {
     const markup = renderInLanguage("en", (
       <>
         <Hero />
-        <LoopsSection />
+        <ProductSection />
         <AccessSection />
       </>
     ))
@@ -54,11 +54,11 @@ describe("W4 marketing and legal disclosures", () => {
     // Shown only because the server reported trial_days = 7 (SIGNUP_TRIAL_DAYS).
     expect(markup).toContain("Start your 7-day free trial")
     expect(markup).toContain("No credit card required")
+    // Plans are sold on /pricing, so this page must not deny it.
+    expect(markup).not.toMatch(/No public plans|Checkout and payment-provider routes/)
     expect(markup).toContain('href="/sign-up"')
     expect(markup).toContain('id="product"')
     expect(markup).toContain('id="access"')
-    expect(markup).toContain('href="#product"')
-    expect(markup).toContain("Checkout and payment-provider routes are unavailable")
   })
 
   it("renders the unapproved legal and processor disclosures in English", () => {
@@ -77,17 +77,17 @@ describe("W4 marketing and legal disclosures", () => {
     const marketing = renderInLanguage("ar", (
       <>
         <Hero />
-        <LoopsSection />
+        <ProductSection />
         <AccessSection />
       </>
     ))
     const legal = renderInLanguage("ar", <LegalPage />)
 
-    expect(marketing).toContain("لا يقدم Helix حالياً خططاً عامة")
+    expect(marketing).not.toContain("خططاً عامة")
     expect(marketing).toContain("ابدأ تجربتك المجانية لمدة 7 أيام")
-    expect(marketing).toContain("7 أيام وصول مجاني دون بطاقة")
-    expect(marketing).toContain("اعرف ما يعرضه منافسوك من إعلانات.")
-    expect(marketing).toContain("مكتبات الإعلانات")
+    expect(marketing).toContain("7 أيام مجاناً. دون بطاقة ائتمان")
+    expect(marketing).toContain("إعلان منافسك ما زال يعمل.")
+    expect(marketing).toContain("مكتبة إعلانات Meta")
     expect(legal).toContain("هذه الإفصاحات غير معتمدة")
     expect(legal).toContain("استخدم العنوان أدناه")
     expect(legal).toContain('href="mailto:cultleaderzoz.dev@gmail.com"')

@@ -14,6 +14,7 @@
     "test": "node --test src/services/__tests__/sessionStore.w0.test.js src/pages/__tests__/team-accept-w1.test.mjs && vitest run --config vitest.config.js"
   },
   "dependencies": {
+    "@fontsource-variable/alexandria": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@sentry/react": "11.10.0",

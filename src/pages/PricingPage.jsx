@@ -30,22 +30,20 @@ export function PricingPage() {
   const planTrialDays = Math.max(0, ...plans.map((plan) => Number(plan.trial_days) || 0))
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
+    <div className="site flex min-h-dvh flex-col bg-bg">
       <SkipToContent targetId="main-content" />
       <PublicHeader />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 text-center sm:px-6">
-          <p className="font-mono text-xs uppercase tracking-wider text-accent">{c.label}</p>
-          <h1 className="mx-auto mt-4 max-w-2xl text-balance text-4xl font-bold tracking-tight text-white sm:text-5xl">{c.title}</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-pretty text-sm leading-6 text-text-muted">{loading || error ? null : c.bodyShort(planTrialDays)}</p>
+          <h1 className="mx-auto max-w-4xl text-balance text-4xl font-black leading-tight text-text sm:text-6xl rtl:leading-[1.4]">{c.title}</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-pretty text-lg leading-8 text-text-muted">{loading || error ? null : c.bodyShort(planTrialDays)}</p>
 
-          <div className="mt-12 flex flex-wrap items-stretch justify-center gap-8">
+          <div className="mt-12 flex flex-wrap items-stretch justify-center gap-5">
             {/* With listed plans, each plan card carries its own trial; the default card is for when there are none. */}
             {trialDays > 0 && plans.length === 0 ? (
               <PlanCard
                 badge={c.trialBadge}
                 status={c.trialStatus}
-                statusColor="#22c55e"
                 name={c.trialName(trialDays)}
                 price={formatPrice(0)}
                 period=""
@@ -63,10 +61,10 @@ export function PricingPage() {
             {checkout.failed ? c.checkoutFailed : loading ? c.loading : error ? c.failed : plans.length === 0 ? c.noPlans : c.footnote}
           </p>
 
-          <div className="mx-auto mt-16 max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-8">
+          <div className="mx-auto mt-16 max-w-xl border-t border-border pt-10">
             <h2 className="text-xl font-semibold text-white">{c.questionsTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-text-muted">{c.questionsBody}</p>
-            <Link to={user ? "/support" : "/sign-up"} className="mt-5 inline-flex rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:brightness-110">
+            <Link to={user ? "/support" : "/sign-up"} className="mt-5 inline-flex min-h-12 items-center rounded border border-border-strong px-6 text-sm font-semibold text-text hover:bg-surface-2">
               {user ? c.questionsCtaIn : c.questionsCtaOut}
             </Link>
             <p className="mt-3 text-xs text-text-faint" dir="ltr">{SUPPORT_EMAIL}</p>

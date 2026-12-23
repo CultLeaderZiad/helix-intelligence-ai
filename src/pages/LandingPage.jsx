@@ -1,6 +1,7 @@
 import { PublicHeader } from "@/app/PublicHeader"
 import { Hero } from "@/features/marketing/Hero"
-import { LoopsSection } from "@/features/marketing/LoopsSection"
+import { ProductSection } from "@/features/marketing/ProductSection"
+import { RulesSection } from "@/features/marketing/RulesSection"
 import { AccessSection } from "@/features/marketing/AccessSection"
 import { MarketingFooter } from "@/features/marketing/MarketingFooter"
 import { ScrollToTopButton } from "@/components/ui/ScrollToTopButton"
@@ -19,14 +20,15 @@ import { SkipToContent } from "@/components/ui/SkipToContent"
  */
 export function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
+    <div className="site flex min-h-dvh flex-col bg-bg">
       {/* Skip to Content for keyboard accessibility */}
       <SkipToContent targetId="main-content" />
 
       <PublicHeader />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <Hero />
-        <LoopsSection />
+        <ProductSection />
+        <RulesSection />
         <AccessSection />
       </main>
       <MarketingFooter />

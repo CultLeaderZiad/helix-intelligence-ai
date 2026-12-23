@@ -1,59 +1,99 @@
-import { useLocation } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/context/AuthContext"
 import { useLanguage } from "@/context/LanguageContext"
-import PillNav from "@/components/ui/PillNav"
 import { LanguageSwitcher } from "@/components/LanguageSwitcher"
+import PillNav from "@/components/ui/PillNav"
 import { UpdatesBanner } from "@/components/UpdatesBanner"
 import { useW8Copy } from "@/i18n/w8Product"
 import { usePricingCopy } from "@/i18n/pricing"
 
+// Hash targets need the browser's own jump; the router does not scroll to them.
+function NavLink({ href, ...props }) {
+  return href.includes("#") ? <a href={href} {...props} /> : <Link to={href} {...props} />
+}
+
+// The component is plain JS with optional props the checker reads as required.
+const PublicPillNav = /** @type {import("react").ComponentType<any>} */ (PillNav)
+
+const NAV_COLORS = {
+  "--pn-tile": "var(--color-surface-2)",
+  "--pn-tile-rim": "none",
+  "--pn-shadow": "none",
+  "--pn-pill-shadow": "none",
+  "--pn-edge": "var(--color-border)",
+  "--pn-rim": "transparent",
+  "--pn-ring": "var(--color-accent)",
+}
+
+/** One bar for every public page: the pill nav, language, and one main action. */
 export function PublicHeader() {
   const { isAuthenticated } = useAuth()
-  const { t } = useLanguage()
+  const { t, lang, setLang } = useLanguage()
   const c = useW8Copy()
   const pricing = usePricingCopy()
-  const location = useLocation()
-  const isHome = location.pathname === "/"
+  const { pathname } = useLocation()
+
+  const product = pathname === "/" ? "#product" : "/#product"
   const items = [
-    { label: t("productNav"), href: isHome ? "#product" : "/#product" },
-    // Pricing replaces the old Access link; the landing page keeps its Access section.
+    { label: t("productNav"), href: product },
     { label: pricing.nav, href: "/pricing" },
     { label: c.navDocs, href: "/docs" },
     { label: t("updatesNavigation"), href: "/updates" },
-    {
-      label: t(isAuthenticated ? "consoleNav" : "signInNav"),
-      href: isAuthenticated ? "/discover" : "/sign-in",
-      isPrimary: true,
-    },
+  ]
+  const signIn = { label: t("signInNav"), href: "/sign-in" }
+  const action = isAuthenticated
+    ? { label: t("consoleNav"), href: "/discover" }
+    : { label: t("marketingCreateAccount"), href: "/sign-up" }
+  const menuItems = [
+    ...(isAuthenticated ? [] : [signIn]),
+    action,
+    { label: lang === "ar" ? "English" : "العربية", onSelect: () => setLang(lang === "ar" ? "en" : "ar") },
   ]
 
   return (
     <>
       <UpdatesBanner />
-      {/* Centered floating pill nav, as on the live landing page. The language
-          switcher sits at the inline end on desktop and beside the menu on mobile. */}
-      <header className="pointer-events-auto sticky top-0 z-50 flex w-full items-center justify-center px-4">
-        <PillNav
-          logo="/brand/helix-mark.svg"
-          logoAlt="Helix"
-          items={items}
-          activeHref={location.pathname}
-          ease="power2.out"
-          baseColor="#0c0d0e"
-          pillColor="#181a1b"
-          hoverCircleColor="#ccff00"
-          hoveredPillTextColor="#000000"
-          pillTextColor="#ffffff"
-          initialLoadAnimation
-          ariaLabel={t("primaryNavigation")}
-          homeLabel={t("homeLink")}
-          menuOpenLabel={t("openMenu")}
-          menuCloseLabel={t("closeMenu")}
-        />
-        <div className="shrink-0 md:absolute md:end-6 md:top-1/2 md:-translate-y-1/2">
-          <LanguageSwitcher />
+      <header className="site sticky top-0 z-50 bg-bg">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center gap-3 px-5 sm:px-8 lg:grid lg:grid-cols-[12.5rem_minmax(0,1fr)_12.5rem]">
+          <div className="hidden items-center gap-4 lg:flex">
+            <LanguageSwitcher />
+            {isAuthenticated ? null : (
+              <Link to={signIn.href} className="inline-flex min-h-11 items-center whitespace-nowrap text-[15px] text-text-muted hover:text-text">
+                {signIn.label}
+              </Link>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 justify-center">
+            <PublicPillNav
+              logo="/brand/helix-mark.svg"
+              logoAlt={t("homeLink")}
+              logoHref="/"
+              items={items}
+              menuItems={menuItems}
+              activeHref={pathname === "/" ? product : pathname}
+              linkComponent={NavLink}
+              size="lg"
+              surface="solid"
+              itemStyle="pill"
+              hoverEffect="fill"
+              indicator="dot"
+              barColor="#0a3d2e"
+              textColor="#ffffff"
+              highlightColor="#d7ff4f"
+              highlightTextColor="#06251c"
+              ariaLabel={t("primaryNavigation")}
+              openLabel={t("openMenu")}
+              closeLabel={t("closeMenu")}
+              style={NAV_COLORS}
+            />
+          </div>
+          <Link to={action.href} className="hidden h-[52px] items-center rounded-full bg-accent px-6 text-[15px] font-semibold text-black transition-colors duration-150 hover:bg-white sm:inline-flex lg:justify-self-end">
+            {action.label}
+          </Link>
         </div>
       </header>
     </>
   )
 }
+
+export default PublicHeader

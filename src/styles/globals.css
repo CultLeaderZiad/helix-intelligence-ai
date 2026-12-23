@@ -2,6 +2,7 @@
 
 @import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource-variable/alexandria/index.css";
 
 /* ============================================================
    HELIX INTELLIGENCE — DESIGN TOKENS
@@ -294,4 +295,68 @@
 @keyframes cyreax-sweep {
   0%, 55% { transform: translateX(-120%); }
   85%, 100% { transform: translateX(120%); }
+}
+
+/* ============================================================
+   PUBLIC SITE
+   The pages before sign-in use their own colours by re-pointing the
+   same tokens, so shared components need no variants. The app keeps
+   the dark theme above.
+   ============================================================ */
+.site {
+  --color-bg: #0d4a38;
+  --color-surface: #0a3d2e;
+  --color-surface-2: #11573f;
+  --color-surface-3: #1a6a50;
+  --color-border: #2c6e59;
+  --color-border-strong: #5c9a85;
+  --color-text: #ffffff;
+  --color-text-muted: #d6e7df;
+  --color-text-faint: #abcabd;
+  --site-ink: #06251c;
+  --site-paper: #f7f2e6;
+  --site-coral: #ffb7a1;
+  --font-sans: "Alexandria Variable", "Inter Variable", "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+/* Dark lettering on the paper, coral, white and lime blocks. */
+.site .on-light {
+  --color-text: #06251c;
+  --color-text-muted: #1d4436;
+  --color-text-faint: #2c5143;
+  --color-border: rgb(6 37 28 / 0.22);
+  --color-border-strong: #06251c;
+  color: var(--color-text);
+}
+.site .on-light :focus-visible,
+.site .on-light:focus-visible {
+  outline-color: #06251c;
+}
+.site .on-ink,
+.site.on-ink {
+  --color-bg: #0a3428;
+  --color-text: #ffffff;
+  --color-text-muted: #d6e7df;
+  --color-text-faint: #abcabd;
+  --color-border-strong: #5c9a85;
+  color: var(--color-text);
+  --color-surface-3: #1c4a3b;
+  --color-border: #1c4a3b;
+  background-color: var(--site-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .run-bar {
+    animation: run-bar-grow 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transform-origin: left;
+  }
+  [dir="rtl"] .run-bar {
+    transform-origin: right;
+  }
+}
+@keyframes run-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
 }

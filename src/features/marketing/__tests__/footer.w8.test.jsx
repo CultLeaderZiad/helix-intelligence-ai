@@ -21,11 +21,11 @@ describe("W8 marketing footer", () => {
 
   it("links only to pages that exist", () => {
     const markup = render("en")
-    for (const href of ["/discover", "/monitors", "/swipe-files", "/updates", "/docs", "/#access", "/terms", "/privacy", "/legal/subprocessors", "/cookies", "/agents.md"]) {
+    for (const href of ["/discover", "/monitors", "/swipe-files", "/pricing", "/updates", "/docs", "/#access", "/terms", "/privacy", "/legal/subprocessors", "/cookies", "/agents.md"]) {
       expect(markup).toContain(`href="${href}"`)
     }
-    expect(markup).not.toMatch(/href="\/(intelligence|create|performance|scout)"|#pricing|Pricing|Create Studio/)
-    expect(markup).toContain("HELIX")
+    expect(markup).not.toMatch(/href="\/(intelligence|create|performance|scout)"|#pricing|Create Studio/)
+    expect(markup).not.toMatch(/invite-only/i)
     expect(markup).toContain("Legal disclosures are drafts")
     expect(markup).toContain('href="mailto:cultleaderzoz.dev@gmail.com"')
     expect(markup).toContain("cultleaderzoz.dev@gmail.com")
