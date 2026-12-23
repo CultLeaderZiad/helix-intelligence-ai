@@ -135,17 +135,19 @@ WEEKLY_TYPE = "monitor_weekly"
 WEEKLY_INTERVAL = datetime.timedelta(days=7) - datetime.timedelta(hours=1)
 
 
-def weekly_line(name: str, sc: dict, wow: dict) -> str:
-    """One monitor's weekly sentence: its score and this week against last week. Pure function."""
+def weekly_line(name: str, sc: dict, wow: dict, advice: Optional[list] = None) -> str:
+    """One monitor's weekly sentence: its score and this week against last week, then what to do. Pure function."""
     new, stopped = wow["launches"], wow["stopped"]
     return (f"{name}: {sc['total']}/100 ({sc['band']}); new ads {new['this_week']} vs {new['last_week']} last week; "
-            f"stopped {stopped['this_week']} vs {stopped['last_week']} last week")
+            f"stopped {stopped['this_week']} vs {stopped['last_week']} last week"
+            + (f". Next: {advice[0]['title']['en']}" if advice else ""))
 
 
 async def maybe_send_weekly(org_id: str, user_id: str, *, now: Optional[datetime.datetime] = None) -> Optional[dict]:
     """Once a week, one in-app summary of every monitor's score and week-over-week change. Never raises."""
     now = now or _now()
     try:
+        from app.services import competitor_advice
         from app.services import competitor_score as cs
         from app.services import monitor_dashboard as md
 
@@ -163,7 +165,8 @@ async def maybe_send_weekly(org_id: str, user_id: str, *, now: Optional[datetime
                 if not creatives:
                     continue
                 snap = cs.snapshot(creatives, events, m.baseline_at, now)
-                lines.append(weekly_line(m.name, cs.score(snap), cs.week_over_week(snap)))
+                lines.append(weekly_line(m.name, cs.score(snap), cs.week_over_week(snap),
+                                         competitor_advice.recommend(creatives, events, m.baseline_at, now)))
             if not lines:
                 return None
             title = f"Weekly competitor update: {len(lines)} monitor{'s' if len(lines) != 1 else ''}"

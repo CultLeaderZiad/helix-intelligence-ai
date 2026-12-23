@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi, beforeEach } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 
-vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ lang: "en" }) }))
+let lang = "en"
+vi.mock("@/context/LanguageContext", () => ({ useLanguage: () => ({ lang }) }))
 let flags = { monitors: true, ask_helix: true }
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { feature_flags: flags } }) }))
 const getDashboard = vi.fn()
@@ -35,7 +36,7 @@ function renderPage() {
 }
 
 afterEach(cleanup)
-beforeEach(() => { getDashboard.mockReset(); writeStrategy.mockReset(); flags = { monitors: true, ask_helix: true } })
+beforeEach(() => { lang = "en"; getDashboard.mockReset(); writeStrategy.mockReset(); flags = { monitors: true, ask_helix: true } })
 
 describe("monitor competitor dashboard", () => {
   it("shows the explicit score, each part with its points and its rule, and what was not measured", async () => {
@@ -55,6 +56,23 @@ describe("monitor competitor dashboard", () => {
     await screen.findByTestId("score-total")
     expect(screen.getByText(/1 vs last week \(\+1\)/)).toBeTruthy()
     expect(screen.getByText("25% off ends Sunday")).toBeTruthy()
+  })
+
+  it("shows what to do this week with the ads behind it, in the page's language", async () => {
+    const recommendations = [{ key: "kept", title: { en: "Test your own version", ar: "جرّب نسختك" }, why: { en: "They keep paying.", ar: "ما زالوا يدفعون." },
+      ads: [{ creative_id: "c1", text: "Free delivery today", days_seen: 41 }] }]
+    const local_signals = [{ key: "free_delivery", kind: "offer", label: { en: "free delivery", ar: "توصيل مجاني" }, ads: 2, of: 6 }]
+    getDashboard.mockResolvedValue({ ...DATA, recommendations, local_signals })
+    renderPage()
+    expect(await screen.findByText("Test your own version")).toBeTruthy()
+    expect(screen.getByText("Free delivery today")).toBeTruthy()
+    expect(screen.getByText("41 days")).toBeTruthy()
+    expect(screen.getByText(/free delivery \(2\/6\)/)).toBeTruthy()
+    cleanup()
+    lang = "ar"
+    renderPage()
+    expect(await screen.findByText("جرّب نسختك")).toBeTruthy()
+    expect(screen.getByText(/توصيل مجاني \(2\/6\)/)).toBeTruthy()
   })
 
   it("writes the strategy note on request and shows what it was based on", async () => {

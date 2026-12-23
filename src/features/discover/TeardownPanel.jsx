@@ -10,6 +10,8 @@ export const TEARDOWN_COPY = {
     analysing: "Analysing…",
     label: "AI analysis of the ad's public text. Audience is a guess. Not performance data.",
     fields: { hook: "Hook", angle: "Angle", offer: "Offer", cta: "CTA", format: "Format", target_audience_guess: "Audience (guess)" },
+    local: { dialect: "Dialect", local_offer: "Local offer", season: "Season" },
+    dialects: { egyptian: "Egyptian", gulf: "Gulf", levantine: "Levantine", maghrebi: "Maghrebi", msa: "Modern Standard Arabic" },
     notShown: "Not shown in the ad",
     failed: "The analysis could not be completed. Nothing was saved; try again later.",
     drafts: "Write ad drafts from this ad",
@@ -19,6 +21,8 @@ export const TEARDOWN_COPY = {
     analysing: "جارٍ التحليل…",
     label: "تحليل بالذكاء الاصطناعي لنص الإعلان العام. الجمهور تخمين. ليست بيانات أداء.",
     fields: { hook: "الخطّاف", angle: "الزاوية", offer: "العرض", cta: "الدعوة لاتخاذ إجراء", format: "الصيغة", target_audience_guess: "الجمهور (تخمين)" },
+    local: { dialect: "اللهجة", local_offer: "عرض محلي", season: "الموسم" },
+    dialects: { egyptian: "مصرية", gulf: "خليجية", levantine: "شامية", maghrebi: "مغاربية", msa: "عربية فصحى" },
     notShown: "غير ظاهر في الإعلان",
     failed: "تعذّر إكمال التحليل. لم يُحفظ شيء؛ حاول لاحقاً.",
     drafts: "اكتب مسودات إعلانات من هذا الإعلان",
@@ -72,6 +76,13 @@ export function TeardownPanel({ creativeId }) {
           <div key={key} className="flex gap-2">
             <dt className="w-28 shrink-0 text-text-muted">{label}</dt>
             <dd className="text-text" dir="auto">{result[key] || <span className="text-text-faint">{c.notShown}</span>}</dd>
+          </div>
+        ))}
+        {/* Only what the ad shows: older analyses do not have these fields. */}
+        {Object.entries(c.local).filter(([key]) => result[key]).map(([key, label]) => (
+          <div key={key} className="flex gap-2">
+            <dt className="w-28 shrink-0 text-text-muted">{label}</dt>
+            <dd className="text-text" dir="auto">{key === "dialect" ? c.dialects[result[key]] || result[key] : result[key]}</dd>
           </div>
         ))}
       </dl>

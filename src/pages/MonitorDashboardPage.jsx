@@ -32,6 +32,10 @@ export const DASH_COPY = {
     topNote: "Ads that keep running are usually the ones that work.",
     days: (n) => `${n} days`,
     landing: "Landing sites",
+    adviceTitle: "What to do this week",
+    adviceNote: "Rules applied to the ads this monitor has seen, with the ads behind each one.",
+    evidence: "Ads behind this",
+    signals: "Running ads mention",
     strategyTitle: "How to compete",
     strategyHint: "Ask Helix reads this dashboard, your recent searches and the knowledge base, and writes the moves to test.",
     strategyButton: "Write the strategy note",
@@ -74,6 +78,10 @@ export const DASH_COPY = {
     topNote: "الإعلانات التي تستمر غالباً هي التي تنجح.",
     days: (n) => `${n} يوم`,
     landing: "مواقع الهبوط",
+    adviceTitle: "ماذا تفعل هذا الأسبوع",
+    adviceNote: "قواعد مطبّقة على الإعلانات التي رآها هذا المراقب، ومع كل توصية الإعلانات التي بُنيت عليها.",
+    evidence: "الإعلانات وراء هذه التوصية",
+    signals: "تذكر الإعلانات العاملة",
     strategyTitle: "كيف تنافسه",
     strategyHint: "يقرأ Ask Helix هذه اللوحة وبحوثك الأخيرة وقاعدة المعرفة، ويكتب الخطوات التي تجرّبها.",
     strategyButton: "اكتب مذكرة الاستراتيجية",
@@ -216,6 +224,33 @@ export function MonitorDashboardPage() {
           <p className="text-xs text-text-faint">{c.weeklyHint}</p>
         </div>
       </section>
+
+      {d.recommendations?.length ? (
+        <section aria-label={c.adviceTitle} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-text">{c.adviceTitle}</h2>
+          <p className="text-xs text-text-faint">{c.adviceNote}</p>
+          <ol className="grid gap-3 md:grid-cols-2">
+            {d.recommendations.map((r) => (
+              <li key={r.key} className="min-w-0 rounded-lg border border-border bg-surface p-4">
+                <p className="text-sm font-semibold text-text">{r.title[lang] || r.title.en}</p>
+                <p className="mt-1 text-xs leading-5 text-text-muted">{r.why[lang] || r.why.en}</p>
+                <p className="mt-3 text-[11px] text-text-faint">{c.evidence}</p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {r.ads.map((a, i) => (
+                    <li key={a.creative_id || i} className="flex justify-between gap-3 text-xs text-text">
+                      <span className="min-w-0 truncate" dir="auto">{a.text || "—"}</span>
+                      {a.days_seen != null ? <span className="shrink-0 text-text-faint">{c.days(a.days_seen)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          {d.local_signals?.length ? (
+            <p className="text-xs text-text-muted">{c.signals}: {d.local_signals.map((s) => `${s.label[lang] || s.label.en} (${s.ads}/${s.of})`).join(" · ")}</p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section aria-label={c.trend} className="rounded-xl border border-border bg-surface p-4"><Trend weekly={d.weekly} c={c} /></section>
 
