@@ -20,7 +20,7 @@ export function renderInline(text) {
   })
 }
 
-/** @typedef {{ type: "p" | "ul" | "ol" | "h", text?: string, items?: string[] }} Block */
+/** @typedef {{ type: "p" | "ul" | "ol" | "h", text?: string, items?: string[], start?: number }} Block */
 
 /**
  * Groups lines into blocks: { type: "p" | "ul" | "ol" | "h", items | text }. Pure, exported for tests.
@@ -37,10 +37,10 @@ export function parseBlocks(text) {
     if (!line) { flush(); continue }
     const heading = line.match(/^#{1,4}\s+(.*)$/)
     const bullet = line.match(/^[-*•]\s+(.*)$/)
-    const numbered = line.match(/^\d+[.)]\s+(.*)$/)
+    const numbered = line.match(/^(\d+)[.)]\s+(.*)$/)
     if (heading) { flush(); blocks.push({ type: "h", text: heading[1] }) }
     else if (bullet) { if (!list || list.type !== "ul") { flush(); list = { type: "ul", items: [] } } list.items.push(bullet[1]) }
-    else if (numbered) { if (!list || list.type !== "ol") { flush(); list = { type: "ol", items: [] } } list.items.push(numbered[1]) }
+    else if (numbered) { if (!list || list.type !== "ol") { flush(); list = { type: "ol", start: Number(numbered[1]), items: [] } } list.items.push(numbered[2]) }
     else { flush(); const last = blocks[blocks.length - 1]; if (last && last.type === "p") last.text += " " + line; else blocks.push({ type: "p", text: line }) }
   }
   flush()
@@ -51,9 +51,9 @@ export function RichText({ text, className = "" }) {
   return (
     <div className={`flex flex-col gap-3 text-[15px] leading-7 text-text ${className}`} dir="auto">
       {parseBlocks(text).map((b, i) => {
-        if (b.type === "h") return <h3 key={i} className="text-sm font-semibold text-text">{renderInline(b.text)}</h3>
-        if (b.type === "ul") return <ul key={i} className="ms-5 flex list-disc flex-col gap-1.5">{b.items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}</ul>
-        if (b.type === "ol") return <ol key={i} className="ms-5 flex list-decimal flex-col gap-1.5">{b.items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}</ol>
+        if (b.type === "h") return <h3 key={i} className="mt-3 text-base font-semibold leading-6 text-text first:mt-0">{renderInline(b.text)}</h3>
+        if (b.type === "ul") return <ul key={i} className="ms-5 flex list-disc flex-col gap-2.5 marker:text-accent">{b.items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}</ul>
+        if (b.type === "ol") return <ol key={i} start={b.start} className="ms-5 flex list-decimal flex-col gap-2.5 marker:font-semibold marker:text-accent">{b.items.map((it, j) => <li key={j}>{renderInline(it)}</li>)}</ol>
         return <p key={i}>{renderInline(b.text)}</p>
       })}
     </div>

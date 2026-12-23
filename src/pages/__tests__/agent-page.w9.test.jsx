@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/context/LanguageContext"
 import agentService from "@/services/api/agentService.api"
+import { sourceCards } from "@/features/agent/AnswerCard"
 import { AGENT_COPY, AgentPage, ASSISTANT_NAME, mentionAt } from "../AgentPage"
 
 const renderPage = () => render(<LanguageProvider><MemoryRouter><AgentPage /></MemoryRouter></LanguageProvider>)
@@ -166,6 +167,16 @@ describe("mention detection and copy", () => {
     expect(link.getAttribute("href")).toBe("https://www.tiktok.com/@fan/video/1")
     expect(screen.queryByRole("link", { name: /p2/ })).toBeNull()
     expect(screen.getByText(/1 of 10 social searches used today/)).toBeTruthy()
+  })
+
+  it("shows each source once, with what the post says and its real numbers", () => {
+    const c = AGENT_COPY.en
+    const cards = sourceCards([
+      { type: "post", id: "p1", url: "https://reddit.com/r/1", label: "reddit · fan", excerpt: "Track CPA weekly", likes: 1200, views: 0 },
+      { type: "kb", id: "k1", label: "Hooks" }, { type: "kb", id: "k2", label: "Hooks" }, { type: "ad", id: "a1" }], c)
+    expect(cards.map((x) => [x.kind, x.title])).toEqual([["Reddit", "fan"], ["Helix guide", "Hooks"], ["Ad", "Ad"]])
+    expect(cards[0].excerpt).toBe("Track CPA weekly")
+    expect(cards[0].stats).toEqual([[1200, "likes"]])
   })
 
   it("has Arabic copy for every key, shortcut and mention type", () => {

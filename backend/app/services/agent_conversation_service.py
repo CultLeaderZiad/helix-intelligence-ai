@@ -31,7 +31,7 @@ def tables_missing(exc: BaseException) -> bool:
 MAX_ARCHIVED_LISTED = 100
 MAX_MESSAGES = 200
 MEMORY_TURNS = 6
-MEMORY_CHARS = 500
+MEMORY_CHARS = 1500
 _PAYLOAD_KEYS = ("citations", "proposals", "tools_used", "model", "assistant", "effort",
                  "references_used", "references_missing", "label")
 

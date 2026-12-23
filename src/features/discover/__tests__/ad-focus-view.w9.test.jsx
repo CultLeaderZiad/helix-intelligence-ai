@@ -165,3 +165,16 @@ describe("focus view", () => {
     expect(screen.getByRole("dialog", { name: "softsense" })).toBeTruthy()
   })
 })
+
+describe("ad videos", () => {
+  it("hides our address from Meta's video server while a video is open, then restores the policy", async () => {
+    const policy = () => document.head.querySelector('meta[name="referrer"]')?.getAttribute("content")
+    const video = ad("v1", { format: "video", media_url: "https://video.test/v1.mp4" })
+    const view = wrap(<Harness items={[video]} />)
+    fireEvent.click(screen.getAllByRole("button", { name: /Headline v1/ })[0])
+    await waitFor(() => expect(document.querySelector("video")?.getAttribute("src")).toBe("https://video.test/v1.mp4"))
+    expect(policy()).toBe("no-referrer")
+    view.unmount()
+    expect(policy()).toBe("strict-origin-when-cross-origin")
+  })
+})
