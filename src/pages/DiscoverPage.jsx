@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Radar, SearchX, Clock, RotateCcw, MessageSquarePlus } from "lucide-react"
+import { Radar, SearchX, Clock, RotateCcw, MessageSquarePlus, LayoutGrid, List } from "lucide-react"
 import { BreadcrumbBar } from "@/app/BreadcrumbBar"
 import { useTelemetry } from "@/app/TelemetryContext"
 import { SearchQueryBar } from "@/features/discover/SearchQueryBar"
@@ -7,7 +7,10 @@ import { FilterRail, countActiveFilters, searchFiltersDiffer } from "@/features/
 import { JobProgress } from "@/features/discover/JobProgress"
 import { ResultSummary } from "@/features/discover/ResultSummary"
 import { ResultsTable } from "@/features/discover/ResultsTable"
-import { CreativeDetailPanel } from "@/features/discover/CreativeDetailPanel"
+import { AdCardGrid } from "@/features/discover/AdCardGrid"
+import { AdFocusView } from "@/features/discover/AdFocusView"
+import { groupAds, groupIndexOf } from "@/features/discover/groupAds"
+import { useSavedAds } from "@/features/discover/useSavedAds"
 import { Button } from "@/components/ui/Button"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { AlsoSearched, PagePicker } from "@/features/discover/PagePicker"
@@ -28,7 +31,7 @@ import { useW9Copy } from "@/i18n/w9Product"
 import { ArchiveSearch } from "@/features/archive/ArchiveSearch"
 import { StoredResultsPrompt } from "@/features/archive/StoredResultsPrompt"
 import { useRecordUsage } from "@/hooks/useRecordUsage"
-import { creativeService, discoverService } from "@/services"
+import { discoverService } from "@/services"
 import { useW92Copy } from "@/i18n/w9_2Product"
 import { LoadedResultsFilters } from "@/features/discover/LoadedResultsFilters"
 import { EMPTY_LOADED_FILTERS, applyLoadedFilters } from "@/features/discover/loadedFilters"
@@ -100,6 +103,13 @@ export function DiscoverPage() {
   const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
+  const [resultsView, setResultsView] = useState(() => {
+    try {
+      return localStorage.getItem("helix_results_view") === "list" ? "list" : "cards"
+    } catch {
+      return "cards"
+    }
+  })
   const [showOnboardingModal, setShowOnboardingModal] = useState(false)
   const [tourEnabled, setTourEnabled] = useState(false)
   const [onboardingSaveError, setOnboardingSaveError] = useState(false)
@@ -318,10 +328,16 @@ export function DiscoverPage() {
     phase === PHASE.READY && items.length === 0 && (job?.records_found ?? 0) === 0
   const filtersWereApplied = countActiveFilters(appliedFilters) > 0
   const showProgress = Boolean(job) && phase !== PHASE.READY && phase !== PHASE.IDLE
-  const inspectorOpen = Boolean(selectedId)
 
   /* W9-2 (D3): filter only what is loaded; never a new query. */
   const shownItems = useMemo(() => applyLoadedFilters(items, loadedFilters), [items, loadedFilters])
+  /* One card per ad concept; its repeats are versions inside it. */
+  const groups = useMemo(() => groupAds(shownItems), [shownItems])
+  const groupIndex = groupIndexOf(groups, selectedId)
+  const openGroup = groupIndex >= 0 ? groups[groupIndex] : null
+  const openAd = openGroup?.ads.find((ad) => ad.id === selectedId) ?? null
+  /* What j/k/s/o act on: one ad per group, the open version for the open group. */
+  const shortcutItems = useMemo(() => groups.map((g) => g.ads.find((ad) => ad.id === selectedId) ?? g.lead), [groups, selectedId])
   const canLoadMore = phase === PHASE.READY && Boolean(displayResults?.has_more)
   /* One brand across the loaded results: offer "Monitor this brand" in the header. */
   const singleBrand = useMemo(() => {
@@ -342,6 +358,29 @@ export function DiscoverPage() {
     return () => observer.disconnect()
   }, [canLoadMore, loadingMore, loadMoreError, loadMore, shownItems.length])
 
+  /* Reaching the last loaded ad in the focus view reads the next stored page. */
+  const atLastGroup = groupIndex >= 0 && groupIndex === groups.length - 1
+  useEffect(() => {
+    if (atLastGroup && canLoadMore && !loadingMore && !loadMoreError) void loadMore()
+  }, [atLastGroup, canLoadMore, loadingMore, loadMoreError, loadMore])
+
+  const canSave = user?.feature_flags?.swipe_files === true
+  const { savedIds, savingId, failedId, toggleSave } = useSavedAds({ enabled: canSave && items.length > 0 })
+
+  function changeResultsView(next) {
+    setResultsView(next)
+    try {
+      localStorage.setItem("helix_results_view", next)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function handleToggleSave(ad) {
+    const outcome = await toggleSave(ad)
+    if (outcome) flash({ saved: w92.savedToast, removed: w92.unsavedToast, failed: w92.saveFailed }[outcome])
+  }
+
   function flash(message) {
     setShortcutToast(message)
     setTimeout(() => setShortcutToast(null), 2500)
@@ -349,23 +388,19 @@ export function DiscoverPage() {
 
   useResultShortcuts({
     enabled: shownItems.length > 0 && !showOnboardingModal && !showDraftsModal && !showSupportModal,
-    items: shownItems,
+    items: shortcutItems,
     selectedId,
     onSelect: setSelectedId,
-    onSave: async (item) => {
-      if (user?.feature_flags?.swipe_files !== true) return
-      try {
-        await creativeService.saveCreative(item.id)
-        flash(w92.savedToast)
-      } catch {
-        flash(w92.saveFailed)
-      }
+    onSave: (item) => {
+      if (canSave) void handleToggleSave(item)
     },
     onOpen: (item) => {
       if (item.permalink) window.open(item.permalink, "_blank", "noopener,noreferrer")
     },
     onToggleHelp: () => setHelpOpen((v) => !v),
   })
+
+  const sentinel = canLoadMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" data-testid="results-sentinel" /> : null
 
   return (
     <div className="flex flex-col lg:min-h-0 lg:flex-1">
@@ -448,7 +483,6 @@ export function DiscoverPage() {
           sort={sort}
           filterCount={activeFilterCount}
           hiddenUnknown={displayResults?.hidden_unknown_run_length ?? null}
-          selectedId={selectedId}
         />
       ) : null}
 
@@ -504,10 +538,6 @@ export function DiscoverPage() {
           </div>
         ) : null}
 
-        {/* On narrow viewports the inspector takes the region instead of
-            splitting it, because a 320px panel beside a dense table is
-            unreadable below lg. */}
-        {!(isBelowLg && inspectorOpen) ? (
           <section
             id="tour-results-area"
             className="flex min-w-0 flex-1 flex-col overflow-x-hidden lg:overflow-y-auto"
@@ -679,9 +709,19 @@ export function DiscoverPage() {
                 {displayJob?.entity_profile ? (
                   <EntityDossierCard profile={displayJob.entity_profile} query={query || latestSearch?.query} isZeroResults={false} />
                 ) : null}
-                <div className="flex flex-wrap items-start">
+                <div className="flex flex-wrap items-stretch bg-surface">
                   <div className="min-w-0 flex-1">
                     <LoadedResultsFilters items={items} filters={loadedFilters} onChange={setLoadedFilters} shown={shownItems.length} />
+                  </div>
+                  <div role="group" aria-label={w92.viewLabel} className="flex items-center gap-1 border-b border-border px-3 py-1.5">
+                    <Button size="xs" variant={resultsView === "cards" ? "default" : "ghost"} aria-pressed={resultsView === "cards"} onClick={() => changeResultsView("cards")}>
+                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                      {w92.viewCards}
+                    </Button>
+                    <Button size="xs" variant={resultsView === "list" ? "default" : "ghost"} aria-pressed={resultsView === "list"} onClick={() => changeResultsView("list")}>
+                      <List className="h-3.5 w-3.5" aria-hidden="true" />
+                      {w92.viewList}
+                    </Button>
                   </div>
                   {singleBrand ? (
                     <div className="border-b border-border px-3 py-1.5">
@@ -694,18 +734,26 @@ export function DiscoverPage() {
                   <p role="status" className="px-3 py-6 text-center text-xs text-text-muted">{w92.noLoadedMatches}</p>
                 ) : null}
                 <ErrorBoundary variant="compact" label="The results table">
-                  <ResultsTable
-                    items={shownItems}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    footer={canLoadMore ? <div ref={sentinelRef} aria-hidden="true" className="h-1" data-testid="results-sentinel" /> : null}
-                  />
+                  {resultsView === "list" ? (
+                    <ResultsTable groups={groups} selectedId={selectedId} onSelect={setSelectedId} footer={sentinel} />
+                  ) : (
+                    <AdCardGrid
+                      groups={groups}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      savedIds={savedIds}
+                      canSave={canSave}
+                      onToggleSave={handleToggleSave}
+                      footer={sentinel}
+                    />
+                  )}
                 </ErrorBoundary>
-                <div className="flex h-8 shrink-0 items-center gap-3 border-t border-border bg-surface px-3">
+                <div className="sticky bottom-0 z-10 mt-auto flex h-8 shrink-0 items-center gap-3 border-t border-border bg-surface px-3">
                   <span className="label-mono">
                     {w92.loadedOf(formatInt(items.length), formatInt(displayResults?.total || items.length))}
+                    {groups.length < shownItems.length ? ` · ${w92.differentAds(formatInt(groups.length))}` : null}
                     {phase === PHASE.IDLE && (
-                      <span className="ml-2 text-accent font-mono text-[10px]">(Saved Session)</span>
+                      <span className="ms-2 text-accent font-mono text-[10px]">(Saved Session)</span>
                     )}
                   </span>
                   <div className="ms-auto flex items-center gap-1.5">
@@ -723,13 +771,23 @@ export function DiscoverPage() {
               </>
             ) : null}
           </section>
-        ) : null}
 
-        {inspectorOpen ? (
-          <ErrorBoundary variant="compact" label="The creative detail panel">
-            <CreativeDetailPanel
-              creativeId={selectedId}
+        {openAd ? (
+          <ErrorBoundary variant="compact" label="The ad view">
+            <AdFocusView
+              ad={openAd}
+              group={openGroup}
+              position={groupIndex + 1}
+              total={groups.length}
               onClose={() => setSelectedId(null)}
+              onPrev={groupIndex > 0 ? () => setSelectedId(groups[groupIndex - 1].lead.id) : null}
+              onNext={groupIndex < groups.length - 1 ? () => setSelectedId(groups[groupIndex + 1].lead.id) : null}
+              onSelectVersion={setSelectedId}
+              canSave={canSave}
+              saved={savedIds.has(openAd.id)}
+              saving={savingId === openAd.id}
+              saveError={failedId === openAd.id ? w92.saveFailed : null}
+              onToggleSave={handleToggleSave}
             />
           </ErrorBoundary>
         ) : null}
