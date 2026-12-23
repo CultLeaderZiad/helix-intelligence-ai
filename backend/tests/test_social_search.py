@@ -95,7 +95,7 @@ async def test_agent_cites_only_posts_it_was_shown(on, monkeypatch):
     assert _last_result(seen[1])["posts"][0]["post_id"] == "p1"
     assert "test-key" not in json.dumps(seen)
     async with async_session_maker() as db:
-        limits = await agent_service.limits(db, org_id)
+        limits = await agent_service.limits(db, org_id, user)
     assert (limits["social_used"], limits["social_per_day"]) == (1, 2)
 
 
@@ -105,13 +105,13 @@ async def test_daily_cap_holds_and_a_failed_search_is_not_counted(on, monkeypatc
     async with async_session_maker() as db:
         _provider(monkeypatch, 429, {})
         with pytest.raises(social.SocialSearchError):
-            await social.search(db, org_id, user.id, "x", "acme")
-        assert await social.used_today(db, org_id) == 0
+            await social.search(db, org_id, user, "x", "acme")
+        assert await social.used_today(db, user.id) == 0
         calls = _provider(monkeypatch, 200, _done({"posts": []}))
         for _ in range(2):
-            assert await social.search(db, org_id, user.id, "x", "acme") == []
+            assert await social.search(db, org_id, user, "x", "acme") == []
         with pytest.raises(social.SocialSearchError, match="2 social searches"):
-            await social.search(db, org_id, user.id, "x", "acme")
+            await social.search(db, org_id, user, "x", "acme")
         assert len(calls) == 2
 
 
@@ -123,3 +123,159 @@ async def test_two_social_searches_per_question(on, monkeypatch):
     step = tool("search_social", channel="x", query="acme")
     _out, seen = await _ask(user, org_id, "?", [step, step, step, answer()], monkeypatch)
     assert len(calls) == 2 and "only 2" in _last_result(seen[3])["error"]
+
+
+# --- limits and the admin switch ------------------------------------------------
+
+def test_a_users_own_number_wins_and_bad_values_fall_back(on):
+    from types import SimpleNamespace as U
+    for stored, expected in ((None, 2), (7, 7), (0, 0), (-1, 2), (True, 2), ("9", 2), (201, 2)):
+        assert social.user_limit(U(signup_metadata={social.LIMIT_KEY: stored})) == expected
+    assert social.user_limit(U(signup_metadata=None)) == 2
+
+
+@pytest.mark.asyncio
+async def test_admin_sets_one_users_limit_up_down_and_back(on):
+    from app.services import admin_service
+    _s, user, org_id = await _workspace()
+    async with async_session_maker() as db:
+        for limit, expected in ((9, 9), (0, None), (None, 2)):
+            await admin_service.set_user_social_limit(db, user.id, limit, user.id)
+            fresh = await db.get(type(user), user.id, populate_existing=True)
+            allowed = await social.allowance(db, fresh)
+            assert (allowed.limit if allowed else None) == expected
+            assert ("social_per_day" in await agent_service.limits(db, org_id, fresh)) == (expected is not None)
+
+
+@pytest.mark.asyncio
+async def test_the_admin_switch_turns_it_off_for_everyone_and_plan_edits_keep_it(on):
+    from app.schemas.admin import PlanUpdate
+    from app.services import admin_service
+    _s, user, _org = await _workspace()
+    async with async_session_maker() as db:
+        plan = (await admin_service.list_plans(db))[0]
+        try:
+            assert (await admin_service.set_social_search_enabled(db, False, user.id))["enabled"] is False
+            assert await social.allowance(db, user) is None
+            await admin_service.update_plan(db, plan.id, PlanUpdate(feature_flags=plan.feature_flags))
+            assert await social.switched_on(db) is False
+        finally:
+            back = await admin_service.set_social_search_enabled(db, True, user.id)
+        assert back["enabled"] is True and (await social.allowance(db, user)).limit == 2
+        stale = {**plan.feature_flags, social.OFF_FLAG: True}
+        await admin_service.update_plan(db, plan.id, PlanUpdate(feature_flags=stale))
+        assert await social.switched_on(db) is True
+
+
+def test_only_a_full_admin_can_change_limits_or_the_switch():
+    from app.api.routers.admin import router
+    from app.core.deps import get_current_full_admin
+    writes = [r for r in router.routes if r.path in ("/users/{user_id}/social-limit", "/social-search") and "POST" in r.methods]
+    assert len(writes) == 2
+    for route in writes:
+        assert get_current_full_admin in [d.call for d in route.dependant.dependencies]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_fails_gives_its_searches_back(on, monkeypatch):
+    from fastapi import HTTPException
+    _s, user, org_id = await _workspace()
+    _provider(monkeypatch, 200, _done({"videos": [VIDEO]}))
+    with pytest.raises(HTTPException):
+        await _ask(user, org_id, "?", [tool("search_social", channel="tiktok", query="acme"), {"action": "nonsense"}], monkeypatch)
+    async with async_session_maker() as db:
+        assert await social.used_today(db, user.id) == 0
+
+
+# --- two languages ----------------------------------------------------------------
+
+def _post(n, text):
+    return {"url": f"https://t.test/{n}", "source": "tiktok", "author": None, "title": None, "text": text}
+
+
+def test_both_languages_are_mixed_once_and_only_posts_about_the_brand_stay():
+    arabic = [_post(1, "حرف نون في اللغة"), _post(2, "تجربتي مع نون"), _post(3, "وصفة كيك")]
+    english = [_post(4, "Noon delivery review"), _post(2, "تجربتي مع نون")]
+    assert [p["url"][-1] for p in social.merge_posts([arabic, english], [])] == ["1", "4", "2", "3"]
+    assert [p["url"][-1] for p in social.merge_posts([arabic, english], ["Noon", "نون"])] == ["1", "4", "2"]
+    assert len(social.merge_posts([[_post(3, "وصفة كيك")]], ["Noon"])) == 1  # nothing names it: show what was found
+
+
+@pytest.mark.asyncio
+async def test_a_two_language_search_counts_once_and_survives_one_failure(on, monkeypatch):
+    _s, user, org_id = await _workspace()
+
+    async def fake(_m, _u, **kw):
+        if kw["json"]["input"]["body"]["query"] == "Noon":
+            return httpx.Response(200, json=_done({"videos": [VIDEO]}))
+        raise httpx.ReadTimeout("slow")
+    monkeypatch.setattr(safe_fetch, "safe_request_async", fake)
+    async with async_session_maker() as db:
+        assert len(await social.search(db, org_id, user, "tiktok", "نون", "Noon")) == 1
+        assert await social.used_today(db, user.id) == 1
+
+
+# --- reading further ----------------------------------------------------------------
+
+def _ctx(text=""):
+    ctx = agent_service.AgentContext(None, None, "o", None)
+    ctx.user_text = text
+    return ctx
+
+
+def test_a_page_is_read_only_when_shown_or_written_by_the_user():
+    ctx = _ctx("what does Gymshark.com/sale offer?")
+    ctx.seen_domains.add("acme.com")
+    ctx.seen_posts["p1"] = {"url": "https://a.test/r", "label": ""}
+    assert agent_service._page_url(ctx, "p1") == "https://a.test/r"
+    assert agent_service._page_url(ctx, "https://www.gymshark.com/sale") == "https://www.gymshark.com/sale"
+    assert agent_service._page_url(ctx, "acme.com") == "https://acme.com/"
+    for bad in ("evil.test", "shark.com", "http://127.0.0.1/", "localhost", "https://acme.com@evil.test/", "https://acme.com:8080/", "file:///etc/passwd"):
+        with pytest.raises(ValueError):
+            agent_service._page_url(ctx, bad)
+
+
+@pytest.fixture
+def uncounted(on, monkeypatch):
+    async def direct(_db, _org, _user, _operation, _meta, work, _ids):
+        return await work()
+    monkeypatch.setattr(social, "_counted", direct)
+
+
+@pytest.mark.asyncio
+async def test_reads_use_free_endpoints_and_return_trimmed_text(uncounted, monkeypatch):
+    calls = _provider(monkeypatch, 200, _done({"comments": [{"author": "someone", "text": "x" * 900, "likes": 3}, {"text": ""}]}))
+    comments = await social.read_comments(None, "o", None, "reddit", "https://r.test/1")
+    assert comments == [{"text": "x" * 200, "likes": 3}]  # no commenter names
+    assert calls[0][2]["json"]["input"]["body"] == {"post": "https://r.test/1", "limit": 20}
+    calls += _provider(monkeypatch, 200, _done({"text": "hook first"})) or []
+    assert await social.read_transcript(None, "o", None, "tiktok", VIDEO["url"]) == "hook first"
+    _provider(monkeypatch, 404, _done(None, 404))
+    assert await social.read_transcript(None, "o", None, "youtube", "https://y.test/1") is None
+    page = _provider(monkeypatch, 200, _done({"results": [{"title": "Shop", "text": "Leggings $20 " * 900}]}))
+    assert len((await social.read_page(None, "o", None, "https://acme.com/"))["text"]) == social.LONG_TEXT
+    for call in calls + page:
+        assert call[2]["json"]["endpoint"].startswith("/free/") and call[2]["json"]["maxCost"] == 0
+    for body in ({"results": [{"title": "Just a moment...", "text": "checking"}]}, {"results": [], "errors": [{}]}):
+        _provider(monkeypatch, 200, _done(body))
+        with pytest.raises(social.SocialSearchError, match="could not be read"):
+            await social.read_page(None, "o", None, "https://acme.com/")
+    with pytest.raises(social.SocialSearchError):
+        await social.account_videos(None, "o", None, "not a handle!")
+
+
+@pytest.mark.asyncio
+async def test_the_agent_reads_comments_only_of_a_post_it_was_shown_and_at_most_twice(uncounted, monkeypatch):
+    _provider(monkeypatch, 200, _done({"comments": [{"text": "too thin", "likes": 1}]}))
+    ctx = _ctx()
+    ctx.social = True
+    agent_service._note_posts(ctx, [{"url": VIDEO["url"], "source": "tiktok", "author": "fan"}])
+    assert "error" in await agent_service.run_tool(ctx, "read_comments", {"post_id": "p9"})
+    for _ in range(2):
+        assert (await agent_service.run_tool(ctx, "read_comments", {"post_id": "p1"}))["comments"][0]["text"] == "too thin"
+    assert "only 2" in (await agent_service.run_tool(ctx, "read_comments", {"post_id": "p1"}))["error"]
+
+
+def test_a_user_without_the_feature_gets_no_outside_tool(on):
+    assert "read_page" in agent_service.available_tools(True) and "read_page" not in agent_service.available_tools(False)
+    assert "cannot see anyone's social posts" in agent_service.system_prompt("ar", "think", False)

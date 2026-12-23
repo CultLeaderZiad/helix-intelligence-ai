@@ -146,7 +146,7 @@ class Settings(BaseSettings):
     # Public social/web search inside Ask Helix (app/services/social_search_service.py).
     # Empty key = off. The provider's free quota is shared by every workspace.
     MONID_API_KEY: str = os.getenv("MONID_API_KEY", "").strip()
-    SOCIAL_SEARCH_PER_DAY: int = int(os.getenv("SOCIAL_SEARCH_PER_DAY", "10"))
+    SOCIAL_SEARCH_PER_DAY: int = int(os.getenv("SOCIAL_SEARCH_PER_DAY", "5"))
     TEARDOWN_DEFAULT_PER_DAY: int = int(os.getenv("TEARDOWN_DEFAULT_PER_DAY", "10"))
     BRIEF_PER_DAY: int = int(os.getenv("BRIEF_PER_DAY", "5"))
     ALERT_MAX_CONSECUTIVE_FAILURES: int = int(os.getenv("ALERT_MAX_CONSECUTIVE_FAILURES", "5"))

@@ -68,7 +68,7 @@ async def _ctx(db: AsyncSession, user: User):
 @router.get("/limits")
 async def agent_limits(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     org_id, _scope = await _ctx(db, current_user)
-    return await agent_service.limits(db, org_id)
+    return await agent_service.limits(db, org_id, current_user)
 
 
 @router.get("/mentions")
