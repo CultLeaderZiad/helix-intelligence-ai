@@ -91,6 +91,9 @@ export function PromptBox({
   status = "idle",
   onStop,
   efforts: effortsProp = DEFAULT_EFFORTS,
+  // id of the effort a plain tap or Enter sends at; holding still charges through all of them
+  tapEffort,
+  minHeight = LINE,
   placeholder = "Ask anything",
   hint = "Hold to think harder",
   actions,
@@ -105,6 +108,7 @@ export function PromptBox({
   const reduced = !!useReducedMotion()
   const efforts = effortsProp.length ? effortsProp : DEFAULT_EFFORTS
   const top = efforts.length - 1
+  const tapped = efforts.find((item) => item.id === tapEffort) ?? efforts[0]
   const stops = efforts.map((effort) => toRgb(effort.color))
   const placeholders = Array.isArray(placeholder) ? placeholder : [placeholder]
 
@@ -168,10 +172,10 @@ export function PromptBox({
     const field = fieldRef.current
     if (!el || !field || ghost) return
     el.style.height = "0px"
-    const next = Math.min(Math.max(el.scrollHeight, LINE), MAX_HEIGHT)
+    const next = Math.min(Math.max(el.scrollHeight, minHeight), MAX_HEIGHT)
     el.style.height = `${next}px`
     animate(field, { height: next }, reduced ? INSTANT : GROW)
-  }, [value, ghost, fieldWidth, reduced])
+  }, [value, ghost, fieldWidth, reduced, minHeight])
 
   useEffect(() => {
     const field = fieldRef.current
@@ -286,7 +290,7 @@ export function PromptBox({
 
   const release = () => {
     if (!press.current) return
-    const effort = efforts[Math.min(levelRef.current, top)]
+    const effort = levelRef.current ? efforts[Math.min(levelRef.current, top)] : tapped
     settle()
     submit(effort)
   }
@@ -319,7 +323,7 @@ export function PromptBox({
       {...props}
     >
       <div className="relative px-4 pt-4">
-        <motion.div ref={fieldRef} className="relative overflow-hidden" style={{ height: LINE }}>
+        <motion.div ref={fieldRef} className="relative overflow-hidden" style={{ height: minHeight }}>
           <AnimatePresence initial={false}>
             {!value && (
               <motion.span
@@ -543,7 +547,7 @@ export function PromptBox({
               // keyboard, screen readers and synthetic clicks arrive without a pointer press
               if (!fromPointer) {
                 if (streaming) onStop?.()
-                else submit(efforts[0])
+                else submit(tapped)
               } else if (stopPress.current && streaming) {
                 // the click after a send lands on the stop button, so only a press that began while streaming stops
                 stopPress.current = false
@@ -552,7 +556,7 @@ export function PromptBox({
             }}
             className={cn(
               "relative flex size-9 touch-none items-center justify-center overflow-hidden rounded-full transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-white/30",
-              ready ? "cursor-pointer bg-white text-black" : "cursor-default bg-white/[0.08] text-[#868593]",
+              ready ? "cursor-pointer bg-accent text-black" : "cursor-default bg-white/[0.08] text-[#868593]",
             )}
           >
             <motion.span
