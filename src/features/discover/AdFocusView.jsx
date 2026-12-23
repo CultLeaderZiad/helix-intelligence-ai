@@ -13,6 +13,7 @@ import { MonitorBrandButton } from "@/features/discover/MonitorBrandButton"
 import { TeardownPanel } from "@/features/discover/TeardownPanel"
 import { cn } from "@/lib/utils"
 import { formatCompact, formatDate, formatInt, formatPercent, formatPrevalence, formatSpendBand } from "@/lib/format"
+import { useNoReferrer } from "@/hooks/useNoReferrer"
 import { AdImage, adStill } from "./AdImage"
 
 const NEW_TAB = { target: "_blank", rel: "noreferrer" }
@@ -23,7 +24,8 @@ function AdMedia({ ad }) {
   const w = useW92Copy()
   const [videoFailed, setVideoFailed] = useState(false)
   const still = adStill(ad)
-  const playable = ad.format === "video" && ad.media_url && !videoFailed
+  const playable = Boolean(ad.format === "video" && ad.media_url && !videoFailed)
+  const canLoadVideo = useNoReferrer(playable)
 
   return (
     <div className="relative flex h-[46vh] shrink-0 items-center justify-center overflow-hidden bg-bg lg:h-auto lg:min-h-0 lg:flex-1">
@@ -33,7 +35,7 @@ function AdMedia({ ad }) {
       <div className="relative flex h-full w-full items-center justify-center p-3 lg:p-6">
         {playable ? (
           <video
-            src={ad.media_url}
+            src={canLoadVideo ? ad.media_url : undefined}
             poster={still || undefined}
             controls
             playsInline

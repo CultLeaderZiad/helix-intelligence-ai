@@ -64,6 +64,17 @@ def test_with_a_key_the_prompt_offers_the_tool_and_frames_posts_as_opinions(on):
     assert "cannot see anyone's social posts" not in prompt
 
 
+@pytest.mark.parametrize("question,ui,expected", [
+    ("الناس بتقول إيه عن طلبات؟", "en", "ar"),
+    ("إيه رأي الناس في Nike running shoes؟", "en", "ar"),
+    ("What do people say about Talabat?", "ar", "en"),
+    ("Nike", "ar", "ar"),
+    ("Nike", "en", "en"),
+])
+def test_the_answer_follows_the_language_of_the_question(question, ui, expected):
+    assert agent_service.answer_language(question, ui) == expected
+
+
 def test_items_need_an_https_link_and_unknown_numbers_stay_unknown():
     items = social.parse_items("tiktok", {"videos": [VIDEO, {**VIDEO, "url": "javascript:alert(1)"}, {**VIDEO, "url": None}, "x"]})
     assert len(items) == 1

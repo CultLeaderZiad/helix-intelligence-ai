@@ -47,7 +47,7 @@ from app.models.usage_log import UsageLog
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
-PROMPT_VERSION = "agent-v6"
+PROMPT_VERSION = "agent-v7"
 ASSISTANT_NAME = "Cyreax"
 # How hard a question is worked: tool steps and time. quick answers fast, deep checks twice.
 EFFORTS = ("quick", "think", "deep")
@@ -460,6 +460,14 @@ def effort_steps(effort: str) -> int:
     return {"quick": min(2, base), "think": base, "deep": min(base + 2, 6)}.get(effort, base)
 
 
+def answer_language(question: str, lang: str) -> str:
+    """The language to answer in: the question's own, else the interface's."""
+    if re.search(r"[\u0621-\u064a]", question):
+        return "ar"
+    # A lone Latin name ("Nike") says nothing about the language the user reads.
+    return "en" if len(re.findall(r"[A-Za-z]{2,}", question)) >= 3 else lang
+
+
 def system_prompt(lang: str, effort: str = "think", social: Optional[bool] = None) -> str:
     tools = "\n".join(f"- {name} {spec}" for name, (_fn, spec) in available_tools(social).items())
     social = "search_social" in available_tools(social)
@@ -503,7 +511,7 @@ def system_prompt(lang: str, effort: str = "think", social: Optional[bool] = Non
         "Style: professional and brief. Lead with the answer in one sentence, then at most five short bullet points "
         "or numbered steps, under 120 words in total unless the user asks for depth. No greeting, no recap of the "
         "question, no closing offer such as 'let me know', no emojis. Use **bold** only for the key term of a point. "
-        + ("Answer briefly and directly. " if effort == "quick" else "")
+        + ("Answer briefly and directly, but still give the two to four most specific points the tool results show. " if effort == "quick" else "")
         + ("Take extra care: cross-check tool results and references against each other before you answer. " if effort == "deep" else "")
         + f"Answer in {'Arabic' if lang == 'ar' else 'English'}."
     )
@@ -545,6 +553,7 @@ async def ask(db: AsyncSession, user: User, org_id: str, scope: Optional[list], 
     ctx.user_text = "\n".join([question] + [str(h.get("content") or "") for h in history[-6:] if h.get("role") == "user"])
     past = "\n".join(f"{h.get('role')}: {str(h.get('content') or '')[:500]}" for h in history[-6:]
                      if h.get("role") in ("user", "assistant"))
+    lang = answer_language(question, lang)
     effort = effort if effort in EFFORTS else "think"
     max_steps = effort_steps(effort)
     messages = [{"role": "system", "content": system_prompt(lang, effort, ctx.social)}]
