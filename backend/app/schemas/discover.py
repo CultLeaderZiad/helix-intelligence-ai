@@ -50,3 +50,5 @@ class Job(BaseModel):
     # Advertiser pages seen in the results ({page_id, name, ads}), best guess
     # first. Search a page_id to get exactly that page's ads.
     page_candidates: List[Dict[str, Any]] = []
+    # The English text an Arabic search was also run with, if any.
+    also_searched: Optional[str] = None

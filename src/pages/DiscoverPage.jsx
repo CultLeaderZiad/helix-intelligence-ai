@@ -10,7 +10,7 @@ import { ResultsTable } from "@/features/discover/ResultsTable"
 import { CreativeDetailPanel } from "@/features/discover/CreativeDetailPanel"
 import { Button } from "@/components/ui/Button"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
-import { PagePicker } from "@/features/discover/PagePicker"
+import { AlsoSearched, PagePicker } from "@/features/discover/PagePicker"
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/States"
 import { PHASE, isServiceRestart, useDiscoverySearch } from "@/hooks/useDiscoverySearch"
 import { useIsBelowLg } from "@/hooks/useMediaQuery"
@@ -459,6 +459,9 @@ export function DiscoverPage() {
         />
       ) : null}
 
+      {phase === PHASE.READY ? (
+        <AlsoSearched text={job?.also_searched} />
+      ) : null}
       {phase === PHASE.READY ? (
         <PagePicker
           pages={job?.page_candidates}

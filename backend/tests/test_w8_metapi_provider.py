@@ -226,3 +226,44 @@ async def test_any_kind_of_text_reaches_the_provider_and_gets_a_wider_pass_when_
         ads = await _provider().search(text, max_records=15)
         assert ads == [] and len(posted) == 2, text  # exact phrase, then the wider pass; never an exception
         assert posted[0]["q"] and posted[1]["q"], text
+
+
+@pytest.mark.asyncio
+async def test_an_arabic_brand_name_is_also_searched_in_english(monkeypatch):
+    from app.services import query_translator
+
+    async def talabat(_query, org_id=None):
+        return "Talabat"
+
+    monkeypatch.setattr(query_translator, "english_form", talabat)
+
+    def results(payload):
+        if "advertiser_id" in payload:
+            return [_ad("555555", "Talabat", "Own ad")]
+        if payload["q"] == "Talabat":
+            return [{**_ad("555555", "Talabat"), "provider_id": 2}]
+        return [_ad("111111", "متجر الورد", "نستقبل طلبات العيد")]
+
+    posted = _fake_metapi(monkeypatch, results)
+    provider = _provider()
+    provider.resolve_count = 30
+    ads = await provider.search("طلبات", max_records=15)
+    assert [p.get("q") or p["advertiser_id"] for p in posted] == ["طلبات", "Talabat", "555555"]
+    assert provider.last_mode == "advertiser" and provider.also_searched == "Talabat" and len(ads) == 1
+
+
+@pytest.mark.asyncio
+async def test_english_form_is_none_unless_a_real_latin_answer_came_back(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import query_translator as qt
+
+    answers = {}
+
+    async def fake(query, _target, org_id=None):
+        return SimpleNamespace(text=answers.get(query, query))
+
+    monkeypatch.setattr(qt, "translate_search_query_result", fake)
+    answers["نون"] = "Noon"
+    assert await qt.english_form("نون") == "Noon"
+    assert await qt.english_form("طلبات") is None  # translation failed: the original came back
+    assert await qt.english_form("nike") is None
