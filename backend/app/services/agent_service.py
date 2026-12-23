@@ -587,8 +587,6 @@ async def ask(db: AsyncSession, user: User, org_id: str, scope: Optional[list], 
     ctx.deadline = time.monotonic() + timeout
     try:
         step = await asyncio.wait_for(loop(), timeout=timeout)
-    except HTTPException:
-        raise
     except (Exception, asyncio.TimeoutError) as exc:
         if ctx.usage_ids:  # the user got no answer, so its searches are not counted either
             try:
@@ -596,6 +594,8 @@ async def ask(db: AsyncSession, user: User, org_id: str, scope: Optional[list], 
                 await social_search_service.refund(db, org_id, ctx.usage_ids)
             except Exception as refund_exc:
                 logger.warning("social refund failed: %s", type(refund_exc).__name__)
+        if isinstance(exc, HTTPException):
+            raise
         raise _ai_failed(exc, user)
 
     citations = []

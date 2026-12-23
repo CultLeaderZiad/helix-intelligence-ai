@@ -121,6 +121,7 @@ const arabicMessages = {
   "{count} used today": "استُخدم {count} اليوم",
   "Default": "افتراضي",
   "Use a number from 0 to 200, or leave it empty for the default.": "اكتب رقماً من 0 إلى 200، أو اتركه فارغاً للافتراضي.",
+  "Save": "حفظ",
   "Ticket owner": "صاحب التذكرة",
   "Suspend": "تعليق",
   "Reactivate": "إعادة تفعيل",

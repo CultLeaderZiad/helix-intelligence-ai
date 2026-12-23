@@ -267,3 +267,46 @@ async def test_english_form_is_none_unless_a_real_latin_answer_came_back(monkeyp
     assert await qt.english_form("نون") == "Noon"
     assert await qt.english_form("طلبات") is None  # translation failed: the original came back
     assert await qt.english_form("nike") is None
+
+
+@pytest.mark.asyncio
+async def test_an_arabic_name_with_no_ads_stops_after_three_passes(monkeypatch):
+    from app.services import query_translator
+
+    async def noon(_query, org_id=None):
+        return "Noon"
+
+    monkeypatch.setattr(query_translator, "english_form", noon)
+    posted = _fake_metapi(monkeypatch, lambda payload: [])
+    provider = _provider()
+    provider.resolve_count = 30
+    assert await provider.search("نون", max_records=15) == []
+    assert [(p["q"], p["search_type"]) for p in posted] == [
+        ("نون", "keyword_exact_phrase"), ("نون", "keyword_unordered"), ("Noon", "keyword_exact_phrase")]
+    assert provider.also_searched is None
+
+
+@pytest.mark.asyncio
+async def test_the_translation_asks_a_model_the_account_can_use(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import provider_budget, query_translator as qt
+    from app.services.ai import call_policy
+    from app.services.ai.groq_provider import DEFAULT_MODELS
+    import inspect
+
+    asked = {}
+    accepted = inspect.signature(call_policy.complete_chat)
+
+    async def fake_chat(**kwargs):
+        accepted.bind(**kwargs)
+        asked.update(kwargs)
+        return SimpleNamespace(text='"Talabat"', model=kwargs["model"])
+
+    async def allowed(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(qt, "env_secret", lambda *_a, **_k: "stub")
+    monkeypatch.setattr(provider_budget, "reserve_provider_call", allowed)
+    monkeypatch.setattr(call_policy, "complete_chat", fake_chat)
+    assert await qt.english_form("طلبات") == "Talabat"
+    assert asked["model"] != "llama-3.1-8b-instant" and set(DEFAULT_MODELS) <= {asked["model"], *asked["fallback_models"]}

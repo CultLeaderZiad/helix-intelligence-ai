@@ -279,3 +279,18 @@ async def test_the_agent_reads_comments_only_of_a_post_it_was_shown_and_at_most_
 def test_a_user_without_the_feature_gets_no_outside_tool(on):
     assert "read_page" in agent_service.available_tools(True) and "read_page" not in agent_service.available_tools(False)
     assert "cannot see anyone's social posts" in agent_service.system_prompt("ar", "think", False)
+
+
+@pytest.mark.asyncio
+async def test_every_reading_tool_runs_from_the_model_side(uncounted, monkeypatch):
+    ctx = _ctx("prices on acme.com?")
+    ctx.social = True
+    _provider(monkeypatch, 200, _done({"videos": [VIDEO]}))
+    posts = (await agent_service.run_tool(ctx, "get_tiktok_videos", {"handle": "@acme"}))["posts"]
+    assert posts[0]["post_id"] == "p1" and "url" not in posts[0]
+    _provider(monkeypatch, 200, _done({"text": "stop scrolling"}))
+    assert (await agent_service.run_tool(ctx, "read_transcript", {"post_id": "p1"}))["spoken_text"] == "stop scrolling"
+    ctx.social_reads = 0
+    _provider(monkeypatch, 200, _done({"results": [{"title": "Acme", "text": "Leggings $20"}]}))
+    page = await agent_service.run_tool(ctx, "read_page", {"page": "acme.com"})
+    assert page["text"] == "Leggings $20" and ctx.seen_posts[page["post_id"]]["url"] == "https://acme.com/"
