@@ -140,6 +140,19 @@ async def test_a_thin_answer_is_retried_once_and_a_failed_retry_keeps_it(monkeyp
     thin = {**ANSWER, "answer": "Set clear goals."}
     full = {**ANSWER, "answer": "Track three numbers.\n## Weekly check\n- **Cost per lead**: compare it with last week."}
     for retry, expected in ((full, full["answer"]), (TOOL, thin["answer"])):
-        seen = _stub(monkeypatch, [thin, retry])
+        seen = _stub(monkeypatch, [TOOL, thin, retry])
         out = await _ask(user, org_id)
-        assert out["answer"] == expected and len(seen) == 2
+        assert out["answer"] == expected and len(seen) == 3
+
+
+@pytest.mark.asyncio
+async def test_an_answer_from_memory_is_asked_once_to_use_the_guides(monkeypatch):
+    s, user, org_id = await _workspace()
+    first = {**ANSWER, "answer": "From memory. " * 30}
+    final = {**ANSWER, "answer": "From the guides. " * 30}
+    seen = _stub(monkeypatch, [first, TOOL, final])
+    out = await _ask(user, org_id)
+    assert out["answer"].startswith("From the guides") and len(seen) == 3
+    assert "answered from memory" in seen[1][-1]["content"]
+    _stub(monkeypatch, [first, TOOL])                 # the second look never ends: the first answer still arrives
+    assert (await _ask(user, org_id))["answer"].startswith("From memory")

@@ -165,11 +165,11 @@ export function AppShell({ children }) {
         <CommandBar open onClose={() => setCommandOpen(false)} />
       </Suspense>}
 
-      {/* Floating Persistent Support Access */}
-      <FloatingSupportButton />
-
-      {/* Floating Scroll to Top for in-app scroll container */}
-      <ScrollToTopButton containerRef={mainRef} />
+      {/* Ask Helix keeps its prompt box at the bottom, where these would cover it; Support stays in the sidebar */}
+      {location.pathname !== "/agent" && <>
+        <FloatingSupportButton />
+        <ScrollToTopButton containerRef={mainRef} />
+      </>}
     </div>
   )
 }
