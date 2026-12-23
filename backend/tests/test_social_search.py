@@ -317,3 +317,36 @@ async def test_every_reading_tool_runs_from_the_model_side(uncounted, monkeypatc
     _provider(monkeypatch, 200, _done({"results": [{"title": "Acme", "text": "Leggings $20"}]}))
     page = await agent_service.run_tool(ctx, "read_page", {"page": "acme.com"})
     assert page["text"] == "Leggings $20" and ctx.seen_posts[page["post_id"]]["url"] == "https://acme.com/"
+
+
+@pytest.mark.asyncio
+async def test_a_search_brings_the_comments_of_the_liveliest_post(uncounted, monkeypatch):
+    posts = [{"url": f"https://r.test/{n}", "source": "reddit", "author": "a", "text": "t", "comments": c}
+             for n, c in ((1, 2), (2, 40), (3, None))]
+
+    async def found(*_args):
+        return posts
+
+    monkeypatch.setattr(social, "search", found)
+    calls = _provider(monkeypatch, 200, _done({"comments": [{"text": f"reply {n}", "likes": 1} for n in range(12)]}))
+    ctx = _ctx()
+    ctx.social = True
+    out = await agent_service.run_tool(ctx, "search_social", {"channel": "reddit", "query": "ads"})
+    assert out["top_comments"]["post_id"] == "p2" and len(out["top_comments"]["comments"]) == agent_service.TOP_COMMENTS
+    assert calls[0][2]["json"]["input"]["body"]["post"] == "https://r.test/2" and len(out["posts"]) == 3
+    _provider(monkeypatch, 500, {})                   # no comments is no reason to lose the posts
+    out = await agent_service.run_tool(_ctx_social(), "search_social", {"channel": "reddit", "query": "ads"})
+    assert "top_comments" not in out and len(out["posts"]) == 3
+
+
+def _ctx_social():
+    ctx = _ctx()
+    ctx.social = True
+    return ctx
+
+
+def test_internal_ids_never_show_in_the_answer():
+    ctx = _ctx()
+    ctx.seen_chunks.add("c-1")
+    text = "- **AI**: people moved on (post:p1).\n- Tests [post:p4, kb:c-1] work\u060c post:p12 too. Ratio 3:1 (see kb)."
+    assert agent_service.strip_refs(text, ctx) == "- **AI**: people moved on.\n- Tests work\u060c too. Ratio 3:1 (see kb)."
