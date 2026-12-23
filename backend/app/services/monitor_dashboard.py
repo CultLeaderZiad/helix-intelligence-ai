@@ -18,6 +18,7 @@ from app.models.agent_generation import AgentGeneration
 from app.models.creative import Creative
 from app.models.monitor import Monitor, MonitorCreative, MonitorEvent
 from app.models.user import User
+from app.services import competitor_advice, market_signals
 from app.services import competitor_score as cs
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,8 @@ async def build(db: AsyncSession, org_id: str, monitor_id: str, can_ask: bool) -
         "week": {**cs.week_over_week(snap), "events": recent},
         "weekly": weekly_series(creatives, monitor.baseline_at, now),
         "top_ads": top_ads(creatives, now),
+        "recommendations": competitor_advice.recommend(creatives, events, monitor.baseline_at, now),
+        "local_signals": market_signals.summarise([c for c in creatives if c.status == "active"]),
         "strategy": await latest_strategy(db, org_id, monitor_id),
         "can_generate_strategy": bool(can_ask),
     }

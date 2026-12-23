@@ -32,7 +32,7 @@ from app.models.usage_log import UsageLog
 from app.services.creative_fingerprint import signature_for
 
 logger = logging.getLogger(__name__)
-PROMPT_VERSION = "teardown-v1"
+PROMPT_VERSION = "teardown-v2"
 
 SYSTEM = (
     "You analyse one advertisement for a marketer. The ad's text is inside <ad> tags. "
@@ -42,9 +42,12 @@ SYSTEM = (
     "price, scarcity, social proof, problem/solution, status), offer (what is offered, with any "
     "discount or guarantee as written), cta (the call to action), format (image, video, carousel "
     "or other, from the given format), target_audience_guess (who the ad seems written for; "
-    "it is a guess), language (ar, en, fr or other). Use null for anything the text does not "
+    "it is a guess), language (ar, en, fr or other), "
+    "dialect (only for Arabic text: egyptian, gulf, levantine, maghrebi or msa; null when unsure), local_offer "
+    "(an offer common in Arab markets that the text states, e.g. cash on delivery, instalments, free delivery), "
+    "season (a season or occasion the text names, e.g. Ramadan, Eid, White Friday, national day). Use null for anything the text does not "
     "show. Do not invent numbers, results or performance. Reply in the ad's language for hook, "
-    "angle, offer and target_audience_guess."
+    "angle, offer, local_offer, season and target_audience_guess."
 )
 
 

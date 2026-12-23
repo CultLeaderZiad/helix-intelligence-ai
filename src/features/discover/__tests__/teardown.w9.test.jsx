@@ -30,7 +30,16 @@ describe("AI teardown panel", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(TEARDOWN_COPY.en.failed)
   })
 
+  it("shows dialect, local offer and season only when the ad has them", async () => {
+    vi.spyOn(creativeService, "getTeardown").mockResolvedValue({ hook: "عرض اليوم", dialect: "egyptian", local_offer: "الدفع عند الاستلام", season: null })
+    renderPanel()
+    expect(await screen.findByText("Egyptian")).toBeTruthy()
+    expect(screen.getByText("الدفع عند الاستلام")).toBeTruthy()
+    expect(screen.queryByText("Season")).toBeNull()
+  })
+
   it("has Arabic copy for every field", () => {
+    for (const group of ["local", "dialects"]) for (const key of Object.keys(TEARDOWN_COPY.en[group])) expect(TEARDOWN_COPY.ar[group][key]).toBeTruthy()
     for (const key of Object.keys(TEARDOWN_COPY.en.fields)) expect(TEARDOWN_COPY.ar.fields[key]).toBeTruthy()
   })
 })

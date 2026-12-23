@@ -116,7 +116,8 @@ def parse_outreach(data: Any) -> dict:
 
 
 
-_TEARDOWN_FIELDS = ("hook", "angle", "offer", "cta", "format", "target_audience_guess")
+_TEARDOWN_FIELDS = ("hook", "angle", "offer", "cta", "format", "target_audience_guess", "local_offer", "season")
+_TEARDOWN_DIALECTS = {"egyptian", "gulf", "levantine", "maghrebi", "msa"}
 _TEARDOWN_LANGS = {"ar", "en", "fr", "other"}
 
 
@@ -135,6 +136,8 @@ def parse_teardown(data: Any) -> dict:
         out[key] = " ".join(value.split())[:300]
     lang = str(data.get("language") or "other").strip().lower()[:5]
     out["language"] = lang if lang in _TEARDOWN_LANGS else "other"
+    dialect = str(data.get("dialect") or "").strip().lower()
+    out["dialect"] = dialect if out["language"] == "ar" and dialect in _TEARDOWN_DIALECTS else None
     if not any(out[k] for k in ("hook", "angle", "offer")):
         raise InvalidModelOutput("teardown has no hook, angle or offer")
     return out
