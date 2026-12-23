@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { AtSign, Check, History, Sparkles, X } from "lucide-react"
+import { AtSign, Check, ChevronDown, History, Sparkles, X } from "lucide-react"
 import agentService from "@/services/api/agentService.api"
 import { useLanguage } from "@/context/LanguageContext"
 import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
@@ -22,7 +22,7 @@ export const AGENT_COPY = {
     heroTitle: "What should we find for you?",
     intro: "Helix reads your searches, monitors and boards, and never acts without your approval.",
     placeholder: "e.g. What is Acme doing this month?",
-    placeholders: ["Ask about your ads, monitors or competitors", "Type @ to mention a search, draft or board", "Hold the arrow to think harder"],
+    placeholders: ["Ask Cyreax", "Ask about your ads, monitors or competitors", "Type @ to mention a search, draft or board", "Hold the arrow to think harder"],
     unlimited: "Unlimited questions and drafts",
     usage: (u, c) => `${u} of ${c} questions used today`,
     genUsage: (u, c) => `${u} of ${c} generations used today`,
@@ -77,7 +77,7 @@ export const AGENT_COPY = {
     heroTitle: "ما الذي نبحث عنه لك؟",
     intro: "Helix يقرأ بحثك ومراقباتك ولوحاتك، ولا يفعل شيئاً دون موافقتك.",
     placeholder: "مثال: ماذا تفعل Acme هذا الشهر؟",
-    placeholders: ["اسأل عن إعلاناتك أو مراقباتك أو منافسيك", "اكتب @ للإشارة إلى بحث أو مسودة أو لوحة", "اضغط مطولاً على السهم ليفكر أكثر"],
+    placeholders: ["اسأل Cyreax", "اسأل عن إعلاناتك أو مراقباتك أو منافسيك", "اكتب @ للإشارة إلى بحث أو مسودة أو لوحة", "اضغط مطولاً على السهم ليفكر أكثر"],
     unlimited: "أسئلة ومسودات بلا حد",
     usage: (u, c) => `استُخدم ${u} من ${c} سؤال اليوم`,
     genUsage: (u, c) => `استُخدم ${u} من ${c} توليد اليوم`,
@@ -456,7 +456,7 @@ export function AgentPage() {
         ) : null}
 
         <PromptBox
-          className="w-full rounded-[28px] border-white/[0.12] bg-gradient-to-b from-[#17171c] to-[#0e0e11] pt-2 shadow-[0_24px_80px_-32px_rgba(215,255,79,0.22)] transition-[border-color,box-shadow] duration-300 focus-within:border-accent/45 focus-within:shadow-[0_24px_90px_-28px_rgba(215,255,79,0.38)]"
+          className="w-full rounded-[24px] border-[1.5px] border-accent/80 bg-[#0d0d10] pt-1 caret-accent transition-[border-color,box-shadow] duration-200 focus-within:border-accent focus-within:shadow-[0_0_0_4px_var(--color-accent-wash)]"
           minHeight={fresh ? 72 : 24}
           tapEffort={effortId}
           value={value}
@@ -479,19 +479,18 @@ export function AgentPage() {
           }}
           actions={(
             <>
-              <span title={c.modelDescription} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent-wash px-2.5 text-[13px] sm:px-3 font-semibold text-accent">
-                <Sparkles className="size-3.5 max-sm:hidden" aria-hidden="true" />{ASSISTANT_NAME}
+              <span title={c.modelDescription} className="grid size-8 shrink-0 place-items-center text-accent">
+                <Sparkles className="size-[18px]" aria-hidden="true" /><span className="sr-only">{ASSISTANT_NAME}</span>
               </span>
-              <div role="radiogroup" aria-label={c.effortLabel} className="flex h-8 shrink-0 items-center rounded-full border border-white/10 p-0.5">
-                {efforts.map((effort) => (
-                  <button key={effort.id} type="button" role="radio" aria-checked={effortId === effort.id} onClick={() => setEffortId(effort.id)}
-                    className={`h-full whitespace-nowrap rounded-full px-1.5 text-xs outline-none transition focus-visible:ring-2 focus-visible:ring-white/30 sm:px-3 ${effortId === effort.id ? "bg-white/[0.12] font-medium text-white" : "text-white/55 hover:text-white"}`}>
-                    {effort.label}
-                  </button>
-                ))}
-              </div>
+              <span className="relative shrink-0">
+                <select aria-label={c.effortLabel} value={effortId} onChange={(event) => setEffortId(event.target.value)}
+                  className="h-8 cursor-pointer appearance-none rounded-full border border-white/15 bg-transparent ps-3 pe-8 text-[13px] text-white/85 outline-none transition hover:border-white/30 focus-visible:ring-2 focus-visible:ring-white/30">
+                  {efforts.map((effort) => <option key={effort.id} value={effort.id} className="bg-[#1c1c1c] text-white">{effort.label}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 text-white/55" aria-hidden="true" />
+              </span>
               <button type="button" onClick={startMention} aria-label={c.mention} title={c.mention}
-                className="grid size-8 shrink-0 place-items-center rounded-full text-white/60 max-[399px]:hidden outline-none transition hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/25">
+                className="grid size-8 shrink-0 place-items-center rounded-full border border-white/15 text-white/70 outline-none transition hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/25">
                 <AtSign className="size-4" aria-hidden="true" />
               </button>
             </>

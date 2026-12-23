@@ -76,7 +76,7 @@ describe("Ask Helix prompt box", () => {
   it("a tap sends at the effort picked in the box", async () => {
     const ask = vi.spyOn(agentService, "ask").mockResolvedValue(ANSWER)
     renderPage()
-    fireEvent.click(screen.getByRole("radio", { name: "Think deeply" }))
+    fireEvent.change(screen.getByRole("combobox", { name: AGENT_COPY.en.effortLabel }), { target: { value: "deep" } })
     typeInto("hello")
     fireEvent.click(screen.getByRole("button", { name: "Send, hold to think harder" }))
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(1))

@@ -333,7 +333,7 @@ export function PromptBox({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: INSTANT }}
                 transition={reduced ? INSTANT : { duration: 0.2, delay: ghost ? 0.25 : 0 }}
-                className="pointer-events-none absolute inset-x-0 top-0 grid text-[15px] leading-6 text-[#868593]"
+                className="pointer-events-none absolute inset-x-0 top-0 grid text-[17px] leading-6 text-[#868593]"
               >
                 <AnimatePresence initial={false} mode="popLayout">
                   <motion.span
@@ -375,7 +375,7 @@ export function PromptBox({
             }}
             style={{ ...inputProps?.style, height: LINE }}
             className={cn(
-              "relative block w-full resize-none break-words bg-transparent text-[15px] leading-6 outline-none [scrollbar-width:thin] disabled:cursor-not-allowed",
+              "relative block w-full resize-none break-words bg-transparent text-[17px] leading-6 outline-none [scrollbar-width:thin] disabled:cursor-not-allowed",
               inputProps?.className,
             )}
           />
@@ -394,7 +394,7 @@ export function PromptBox({
               paddingTop: flyWords ? RISE : 0,
             }}
           >
-            <div className="whitespace-pre-wrap break-words text-[15px] leading-6" style={{ marginTop: -ghost.scroll, width: ghost.width || undefined }}>
+            <div className="whitespace-pre-wrap break-words text-[17px] leading-6" style={{ marginTop: -ghost.scroll, width: ghost.width || undefined }}>
               {flyWords
                 ? tokens.map((token, i) =>
                     token.trim() ? (
@@ -556,7 +556,7 @@ export function PromptBox({
             }}
             className={cn(
               "relative flex size-9 touch-none items-center justify-center overflow-hidden rounded-full transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-white/30",
-              ready ? "cursor-pointer bg-accent text-black" : "cursor-default bg-white/[0.08] text-[#868593]",
+              ready ? "cursor-pointer bg-accent text-black" : "cursor-default bg-accent/20 text-accent",
             )}
           >
             <motion.span
