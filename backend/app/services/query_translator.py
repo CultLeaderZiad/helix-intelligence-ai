@@ -24,6 +24,10 @@ def _looks_arabic(text: str) -> bool:
     return bool(_ARABIC_RE.search(text or ""))
 
 
+def is_arabic(text: str) -> bool:
+    return _looks_arabic(text)
+
+
 def _model_args() -> dict:
     """The model the rest of the app uses. The one named here before was not available to our account, so every
     translation failed silently and the original text was searched."""

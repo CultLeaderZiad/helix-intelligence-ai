@@ -583,6 +583,22 @@ export function useDiscoverySearch() {
     }
   }
 
+  /** Put finished results away so the page can show a saved search. A running search is left alone. */
+  function clearResults() {
+    const context = activeJobRef.current
+    if (context && !isTerminalStatus(context.status)) return
+    operationRef.current += 1
+    lifecycle.invalidate()
+    pollStateRef.current = null
+    activeJobRef.current = null
+    activeJobId.current = null
+    setPhase(PHASE.IDLE)
+    setJob(null)
+    setResults(null)
+    setError(null)
+    setCancelError(null)
+  }
+
   function retry() {
     const context = activeJobRef.current
     if (
@@ -634,6 +650,7 @@ export function useDiscoverySearch() {
     cancelError,
     lastParams,
     submit,
+    clearResults,
     refine,
     loadMore,
     loadingMore,
