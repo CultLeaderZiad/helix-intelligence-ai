@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { LanguageProvider } from "@/context/LanguageContext"
 import { __setTrialDaysForTests } from "@/hooks/useTrialDays"
 import { en, ar } from "@/i18n/landing"
+import { AdAnatomy } from "../AdAnatomy"
 import { AccessSection } from "../AccessSection"
 import { ProductSection } from "../ProductSection"
 import { RulesSection } from "../RulesSection"
@@ -27,11 +28,23 @@ describe("landing copy", () => {
   })
 
   it("names no real brand, platform or invented result", () => {
-    const { container } = show(<><RunTimeline /><ProductSection /><RulesSection /></>)
+    const { container } = show(<><AdAnatomy /><RunTimeline /><ProductSection /><RulesSection /></>)
     expect(container.textContent).not.toMatch(/Nike|Gymshark|Shopify|TikTok|ROAS|\d+(\.\d+)?M\b|trusted by/i)
     expect(container.textContent).toContain("never shows 0")
     expect(container.textContent).toContain("does not predict performance")
     for (const tool of ["search_ads", "get_board", "list_monitor_changes", "get_ad"]) expect(container.textContent).toContain(tool)
+  })
+})
+
+describe("ad anatomy", () => {
+  it("says the ad is an example and marks the chosen part", () => {
+    show(<AdAnatomy />)
+    expect(screen.getByText(/^Example ad\./)).toBeTruthy()
+    const [opening, , versions] = screen.getAllByRole("button")
+    expect(opening.getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(versions)
+    expect(versions.getAttribute("aria-pressed")).toBe("true")
+    expect(opening.getAttribute("aria-pressed")).toBe("false")
   })
 })
 
