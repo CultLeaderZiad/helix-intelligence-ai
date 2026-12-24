@@ -72,7 +72,7 @@ function fromServerJob(job) {
 
 /**
  * Server history is the source of truth; a local entry for the same query
- * wins only when it still holds results in memory. Newest first, 15 max.
+ * wins only when it is the same job and still holds results in memory. Newest first, 15 max.
  */
 function mergeHistory(local, server) {
   const byQuery = new Map()
@@ -85,7 +85,9 @@ function mergeHistory(local, server) {
       continue
     }
     const newer = new Date(entry.timestamp || 0) > new Date(existing.timestamp || 0) ? entry : existing
-    const withItems = entry.items?.length ? entry : existing.items?.length ? existing : null
+    // Repeats of a query are separate searches, so results never move from one job to another.
+    const sameJob = (entry.job_id || entry.jobId) === (existing.job_id || existing.jobId)
+    const withItems = !sameJob ? null : entry.items?.length ? entry : existing.items?.length ? existing : null
     byQuery.set(key, withItems && withItems !== newer ? { ...newer, items: withItems.items, total: withItems.total } : newer)
   }
   return [...byQuery.values()]

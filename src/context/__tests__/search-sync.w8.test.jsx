@@ -65,6 +65,17 @@ describe("W8 drafts and history sync with the server", () => {
     expect(result.current.drafts.map((d) => d.id)).toEqual(["d1"])
   })
 
+  it("never shows an older run's ads under a newer search for the same words", async () => {
+    localStorage.setItem("helix_search_history_u1", JSON.stringify([
+      { job_id: "j0", query: "nike", total: 1, items: [{ id: "old" }], timestamp: "2026-11-01T09:00:00Z" },
+    ]))
+    const { result } = render()
+    await waitFor(() => expect(result.current.serverSynced).toBe(true))
+    const nike = result.current.searchHistory.find((h) => h.query === "nike")
+    expect(nike.job_id).toBe("j1")
+    expect(nike.items || []).toHaveLength(0)
+  })
+
   it("re-opens a past search from stored results, and reports when there is nothing to open", async () => {
     api.getJobResults.mockResolvedValue({ items: [{ id: "c1" }, { id: "c2" }], total: 12, took_ms: 5 })
     const { result } = render()

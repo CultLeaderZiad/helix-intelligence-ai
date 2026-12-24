@@ -262,6 +262,18 @@ describe("Leaving Discover while a search runs", () => {
     expect(latest.results).toBeNull()
   })
 
+  it("retry reads the results again instead of buying a second search", async () => {
+    discoverService.search.mockResolvedValue({ job_id: "job-11", status: "succeeded" })
+    discoverService.getJobResults.mockRejectedValueOnce(new Error("network"))
+    mount()
+    await flush(() => latest.submit({ query: "adidas.com" }))
+    expect(latest.phase).toBe(PHASE.ERROR)
+    discoverService.getJobResults.mockResolvedValue({ total: 1, items: [{ id: "a" }] })
+    await flush(() => latest.retry())
+    expect(latest.phase).toBe(PHASE.READY)
+    expect(discoverService.search).toHaveBeenCalledTimes(1)
+  })
+
   it("forgets a job that is gone or belongs to someone else", async () => {
     localStorage.setItem("helix_active_search", JSON.stringify({ jobId: "old", params: { query: "x" } }))
     discoverService.getJobStatus.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }))

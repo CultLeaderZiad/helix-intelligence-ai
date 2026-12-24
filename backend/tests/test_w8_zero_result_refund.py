@@ -159,7 +159,7 @@ async def test_one_workspace_cannot_use_up_the_global_provider_budget(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_an_identical_empty_search_is_reused_without_a_new_charge(monkeypatch):
+async def test_repeating_an_empty_search_runs_and_charges_a_new_one(monkeypatch):
     from app.services import work_outbox
 
     async def _same(query, lang, **_kw):
@@ -181,10 +181,10 @@ async def test_an_identical_empty_search_is_reused_without_a_new_charge(monkeypa
 
     async with async_session_maker() as db:
         second = await discover_service.trigger_search(db, SearchParams(query="no such brand"), user_id)
-    assert second.job_id == first.job_id
-    assert await _balance(org_id) == balance_after_refund
+    assert second.job_id != first.job_id
+    assert await _balance(org_id) < balance_after_refund
     async with async_session_maker() as db:
         searches = (await db.execute(text(
             f"SELECT searches FROM workspace_daily_usage WHERE day = {DAY} AND org_id = :o"
         ), {"o": org_id})).scalar_one()
-    assert searches == 1
+    assert searches == 2
