@@ -69,7 +69,7 @@ async def test_a_website_goes_straight_to_the_page_it_links_to(run):
     provider, posted, _ = await run(
         "acme.example", lambda p: [_ad(1, "123456789", "Acme Kitchens")],
         {"facebook": "https://www.facebook.com/profile.php?id=123456789"})
-    assert [p.get("advertiser_id") for p in posted] == ["123456789"]
+    assert [p.get("advertiser_id") for p in posted] == ["123456789"] * 2  # long-running ads, then the most seen
     assert provider.last_mode == "advertiser" and provider.resolved_page_name == "Acme Kitchens"
 
 

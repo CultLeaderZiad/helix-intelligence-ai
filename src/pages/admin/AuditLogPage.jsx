@@ -83,9 +83,9 @@ export function AuditLogPage() {
 
       const res = await adminService.getUsageLogsFiltered(params)
       setLogs(Array.isArray(res?.items) ? res.items : [])
-      setTotal(res?.total || 0)
+      setTotal(res?.total_count || 0)
       setPage(res?.page || targetPage)
-      setHasMore(Boolean(res?.has_more))
+      setHasMore((res?.page || targetPage) * (res?.page_size || 30) < (res?.total_count || 0))
     } catch {
       setError(true)
       setLogs([])

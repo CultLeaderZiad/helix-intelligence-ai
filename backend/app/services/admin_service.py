@@ -158,12 +158,26 @@ async def get_overview(db: AsyncSession) -> AdminOverviewStats:
     today_api_calls = await db.scalar(select(func.count(ExternalApiUsage.id)).where(ExternalApiUsage.created_at >= start_of_day)) or 0
     today_api_spend = await db.scalar(select(func.sum(ExternalApiUsage.estimated_cost_usd)).where(ExternalApiUsage.created_at >= start_of_day)) or 0.0
 
+    async def outcomes(since) -> Dict[str, int]:
+        rows = (await db.execute(
+            select(ExternalApiUsage.status, func.count(ExternalApiUsage.id))
+            .where(ExternalApiUsage.created_at >= since)
+            .group_by(ExternalApiUsage.status)
+        )).all()
+        return {status: int(count) for status, count in rows}
+
+    month = await outcomes(now - datetime.timedelta(days=30))
+    day = await outcomes(now - datetime.timedelta(hours=24))
+    finished = month.get("success", 0) + month.get("failed", 0)
+    # Degraded: every search provider call that finished in the last day failed.
+    degraded = bool(day.get("failed")) and not day.get("success")
+
     return AdminOverviewStats(
         organizations=org_count,
         active_scrape_jobs=active_jobs,
-        system_health="operational",
-        api_error_rate=0.0,
-        window_label="All Time",
+        system_health="degraded" if degraded else "operational",
+        api_error_rate=round(100 * month.get("failed", 0) / finished, 2) if finished else 0.0,
+        window_label="30 days",
         total_credits_consumed=round(float(total_credits), 2),
         total_provider_cost_usd=round(float(total_cost), 4),
         today_api_calls=today_api_calls,

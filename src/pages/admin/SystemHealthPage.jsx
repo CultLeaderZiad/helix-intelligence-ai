@@ -9,9 +9,6 @@ import { formatRelative } from "@/lib/format"
 import {
   HeartPulse,
   RefreshCw,
-  Database,
-  Cpu,
-  Globe,
 } from "lucide-react"
 
 export function SystemHealthPage() {
@@ -45,7 +42,7 @@ export function SystemHealthPage() {
     <div className="w-full flex-1 flex flex-col font-sans">
       <BreadcrumbBar
         trail={["Console", "System", "Health"]}
-        meta={loading ? "probing" : error ? "unavailable" : `overall ${healthData?.state || "operational"}`}
+        meta={loading ? "probing" : error ? "unavailable" : `overall ${healthData?.state || "unknown"}`}
         actions={
           <Button size="xs" variant="ghost" onClick={() => fetchHealth(false)} disabled={loading || refreshing}>
             <RefreshCw className={`mr-1 h-3 w-3 ${loading || refreshing ? "animate-spin" : ""}`} />
@@ -63,59 +60,14 @@ export function SystemHealthPage() {
                 System Health & Infrastructure Probes
               </h1>
               <p className="text-xs text-text-muted mt-0.5">
-                Live end-to-end health monitoring across Postgres pooler, AI reasoning LPUs, and scraping nodes.
+                Results recorded in the last 24 hours, plus a live database check.
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <Tag className="" tone={healthData?.state === "operational" ? "success" : healthData?.state === "degraded" ? "warning" : "danger"}>
-                Status: {healthData?.state || "operational"}
+                Status: {healthData?.state || "unknown"}
               </Tag>
-            </div>
-          </div>
-
-          {/* Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl border border-border bg-surface-2 space-y-2">
-              <div className="flex items-center gap-2 text-text font-semibold text-sm">
-                <Database className="w-4 h-4 text-cyan-400" />
-                Database Engine
-              </div>
-              <p className="text-xs text-text-muted">
-                Neon Postgres Serverless with PgBouncer connection pooling and zero-prepared-statement tuning.
-              </p>
-              <div className="pt-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-text-faint">Type: Multi-region Pooler</span>
-                <span className="text-emerald-400">Online</span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-border bg-surface-2 space-y-2">
-              <div className="flex items-center gap-2 text-text font-semibold text-sm">
-                <Cpu className="w-4 h-4 text-accent" />
-                AI Inference Stack
-              </div>
-              <p className="text-xs text-text-muted">
-                Groq (Llama 3.3 70B) first, with Gemini as the fallback.
-              </p>
-              <div className="pt-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-text-faint">Throughput: High Concurrency</span>
-                <span className="text-emerald-400">Ready</span>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl border border-border bg-surface-2 space-y-2">
-              <div className="flex items-center gap-2 text-text font-semibold text-sm">
-                <Globe className="w-4 h-4 text-indigo-400" />
-                Scraper Mesh
-              </div>
-              <p className="text-xs text-text-muted">
-                Adyntel, Meta Official Graph API, and Apify cloud actors with automatic rate-limit cascade.
-              </p>
-              <div className="pt-2 flex items-center justify-between text-xs font-mono">
-                <span className="text-text-faint">Failover: Automated</span>
-                <span className="text-emerald-400">Standby</span>
-              </div>
             </div>
           </div>
 

@@ -83,7 +83,7 @@ export function PublicHeader() {
               itemStyle="pill"
               hoverEffect="fill"
               indicator="dot"
-              barColor="#0c231b"
+              barColor="#173429"
               textColor="#eef5f1"
               highlightColor="#d7ff4f"
               highlightTextColor="#06251c"
