@@ -4,13 +4,23 @@ import { useLanguage } from "@/context/LanguageContext"
 const arDays = (n) => (n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوماً`)
 
 export const en = {
-  heroTitle: "Their ad is still running.",
-  heroTitleAccent: "Find out why.",
-  heroBody: "Search a brand in Arabic or English. Helix pulls its ads from Meta's public Ad Library and sorts them by how long they have run.",
+  heroTitle: "This ad has run for 88 days.",
+  heroTitleAccent: "See what's in it.",
+  heroBody: "Search a competitor in Arabic or English. Helix finds the ads they keep paying for in Meta's public Ad Library and takes each one apart for you.",
   heroSecondary: "How it works",
   trialNote: (n) => `${n} days free. No credit card required.`,
   startTrial: (n) => `Start your ${n}-day free trial`,
   createAccount: "Create an account",
+
+  anatomyExample: "Example ad. Choose a part to see it.",
+  anatomyBrand: "Example brand",
+  anatomyCta: "Order now",
+  anatomyNotes: [
+    ["Opening line", "The offer comes first: same price, more product."],
+    ["Call to action", "One button with one clear request."],
+    ["Versions", "Three versions of the same ad are running side by side."],
+    ["Days running", "88 days without a stop, counted from its start date."],
+  ],
 
   timelineTitle: "One brand's ads, last 90 days",
   timelineExample: "Example data",
@@ -74,13 +84,23 @@ export const en = {
 }
 
 export const ar = {
-  heroTitle: "إعلان منافسك ما زال يعمل.",
-  heroTitleAccent: "اعرف لماذا.",
-  heroBody: "ابحث عن علامة تجارية بالعربية أو الإنجليزية. يجلب Helix إعلاناتها من مكتبة إعلانات Meta العامة ويرتبها حسب مدة تشغيلها.",
+  heroTitle: "هذا الإعلان يعمل منذ 88 يوماً.",
+  heroTitleAccent: "إليك ما فيه.",
+  heroBody: "ابحث عن منافسك بالعربية أو الإنجليزية. يجد Helix في مكتبة إعلانات Meta العامة الإعلانات التي يواصل الدفع لها، ويحلل لك كل واحد جزءاً جزءاً.",
   heroSecondary: "كيف يعمل",
   trialNote: (n) => `${arDays(n)} مجاناً. دون بطاقة ائتمان.`,
   startTrial: (n) => `ابدأ تجربتك المجانية لمدة ${arDays(n)}`,
   createAccount: "أنشئ حساباً",
+
+  anatomyExample: "إعلان توضيحي. اختر جزءاً لتراه في الإعلان.",
+  anatomyBrand: "علامة توضيحية",
+  anatomyCta: "اطلب الآن",
+  anatomyNotes: [
+    ["الجملة الافتتاحية", "العرض يأتي أولاً: السعر نفسه وكمية أكبر."],
+    ["الدعوة إلى الإجراء", "زر واحد وطلب واحد واضح."],
+    ["النسخ", "ثلاث نسخ من الإعلان نفسه تعمل معاً."],
+    ["أيام التشغيل", "88 يوماً دون توقف، محسوبة من تاريخ بدئه."],
+  ],
 
   timelineTitle: "إعلانات علامة واحدة خلال آخر 90 يوماً",
   timelineExample: "بيانات توضيحية",

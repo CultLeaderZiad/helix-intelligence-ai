@@ -86,7 +86,7 @@ describe("W4 marketing and legal disclosures", () => {
     expect(marketing).not.toContain("خططاً عامة")
     expect(marketing).toContain("ابدأ تجربتك المجانية لمدة 7 أيام")
     expect(marketing).toContain("7 أيام مجاناً. دون بطاقة ائتمان")
-    expect(marketing).toContain("إعلان منافسك ما زال يعمل.")
+    expect(marketing).toContain("هذا الإعلان يعمل منذ 88 يوماً.")
     expect(marketing).toContain("مكتبة إعلانات Meta")
     expect(legal).toContain("هذه الإفصاحات غير معتمدة")
     expect(legal).toContain("استخدم العنوان أدناه")
