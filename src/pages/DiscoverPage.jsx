@@ -134,8 +134,15 @@ export function DiscoverPage() {
     retry,
     isBusy,
     isCancelling,
+    lastParams,
   } =
     useDiscoverySearch()
+
+  /* Back on the page while a search is still running: show what it is for. */
+  const resumedQuery = lastParams?.query
+  useEffect(() => {
+    if (resumedQuery && !searchParams.get("q")) setQuery((current) => (isBusy ? resumedQuery : current))
+  }, [resumedQuery])
 
   useEffect(() => {
     try {

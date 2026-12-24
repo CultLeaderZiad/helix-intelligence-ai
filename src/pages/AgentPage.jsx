@@ -6,6 +6,7 @@ import { useLanguage } from "@/context/LanguageContext"
 import { PromptBox } from "@/components/ui/prompt-box/PromptBox"
 import { ConversationHistory } from "@/features/agent/ConversationHistory"
 import { AnswerCard } from "@/features/agent/AnswerCard"
+import { beginAnswer, isCurrentAnswer, resetChat, setChat, stopAnswer, useChat } from "@/features/agent/chatStore"
 import { HISTORY_COPY } from "@/features/agent/historyCopy"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { DraftsFolder } from "@/features/library/DraftsFolder"
@@ -175,10 +176,10 @@ export function AgentPage() {
   const c = lang === "ar" ? AGENT_COPY.ar : AGENT_COPY.en
   const [params] = useSearchParams()
   const [limits, setLimits] = useState(null)
-  const [turns, setTurns] = useState([])
   const [value, setValue] = useState("")
   const [references, setReferences] = useState([])
-  const [pending, setPending] = useState(false)
+  // Kept outside the page, so visiting another page does not lose the chat or stop the answer.
+  const { turns, pending, conversationId } = useChat()
   const [error, setError] = useState("")
   const [done, setDone] = useState({})
   const [menu, setMenu] = useState(null)
@@ -186,12 +187,10 @@ export function AgentPage() {
   const [gen, setGen] = useState({ creativeId: params.get("ad") || "", product: "", language: lang === "ar" ? "ar" : "en", dialect: "egyptian" })
   const [drafts, setDrafts] = useState(null)
   const [genBusy, setGenBusy] = useState(false)
-  const [conversationId, setConversationId] = useState(null)
   const [showHistory, setShowHistory] = useState(false)
   const [historyTick, setHistoryTick] = useState(0)
   const [genError, setGenError] = useState("")
   const inputRef = useRef(null)
-  const abortRef = useRef(null)
   const mentionTimer = useRef(undefined)
   const mentionSeq = useRef(0)
 
@@ -200,11 +199,11 @@ export function AgentPage() {
   // Opened from a monitor dashboard: start with that monitor attached, so the answer is about this competitor.
   useEffect(() => {
     const monitorId = params.get("monitor")
+    if (monitorId && !pending) resetChat()
     if (monitorId) setReferences([{ type: "monitor", id: monitorId, label: params.get("name") || "Monitor" }])
   }, [])
   useEffect(() => () => {
     window.clearTimeout(mentionTimer.current)
-    abortRef.current?.abort()
   }, [])
 
   const efforts = useMemo(() => [
@@ -282,33 +281,31 @@ export function AgentPage() {
   async function send(question, effort, refs) {
     const text = question.trim()
     if (!text || pending) return
-    setPending(true)
     setError("")
     closeMenu()
     const history = turns.flatMap((t) => (t.a ? [{ role: "user", content: t.q }, { role: "assistant", content: t.a.answer }] : [])).slice(-12)
     const id = Date.now() + Math.random()
-    setTurns((current) => [...current, { id, q: text, refs, a: null }])
-    const controller = new AbortController()
-    abortRef.current = controller
+    const controller = beginAnswer()
+    // A chat that was closed or replaced meanwhile no longer has this turn, so the update does nothing.
+    const settle = (patch) => setChat((chat) => ({ turns: chat.turns.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+    setChat((chat) => ({ pending: true, turns: [...chat.turns, { id, q: text, refs, a: null }] }))
     try {
       const answer = await agentService.ask(text, history, lang, { references: refs, effort, signal: controller.signal, conversationId })
-      setTurns((current) => current.map((t) => (t.id === id ? { ...t, a: answer } : t)))
-      if (answer?.conversation_id) setConversationId(answer.conversation_id)
+      if (controller.signal.aborted) return
+      settle({ a: answer })
+      if (answer?.conversation_id) setChat({ conversationId: answer.conversation_id })
       setHistoryTick((n) => n + 1)
     } catch (err) {
       const stopped = err?.name === "AbortError"
-      setTurns((current) => current.map((t) => (t.id === id ? { ...t, failed: stopped ? c.stopped : errorText(err, c.failed) } : t)))
+      settle({ failed: stopped ? c.stopped : errorText(err, c.failed) })
     } finally {
-      abortRef.current = null
-      setPending(false)
+      if (isCurrentAnswer(controller)) setChat({ pending: false })
       refreshLimits()
     }
   }
 
   function newChat() {
-    abortRef.current?.abort()
-    setTurns([])
-    setConversationId(null)
+    resetChat()
     setError("")
     setDone({})
   }
@@ -328,8 +325,7 @@ export function AgentPage() {
         failed: reply ? undefined : c.failed,
       })
     }
-    setTurns(next)
-    setConversationId(conversation.id)
+    setChat({ turns: next, conversationId: conversation.id })
     setError("")
     setDone({})
   }
@@ -507,7 +503,7 @@ export function AgentPage() {
           onValueChange={setValue}
           onSubmit={onSubmit}
           status={pending ? "streaming" : "idle"}
-          onStop={() => abortRef.current?.abort()}
+          onStop={stopAnswer}
           efforts={efforts}
           placeholder={c.placeholders}
           hint={c.holdHint}

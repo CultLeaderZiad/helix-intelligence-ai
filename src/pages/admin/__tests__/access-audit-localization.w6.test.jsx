@@ -44,7 +44,7 @@ beforeEach(() => {
   adminServiceMock.approveAccessRequest.mockResolvedValue({ status: "approved" })
   adminServiceMock.rejectAccessRequest.mockResolvedValue({ status: "rejected" })
   adminServiceMock.revokeOrganizationAccess.mockResolvedValue({ status: "revoked" })
-  adminServiceMock.getUsageLogsFiltered.mockResolvedValue({ items: [auditEvent], total: 1, page: 1, has_more: false })
+  adminServiceMock.getUsageLogsFiltered.mockResolvedValue({ items: [auditEvent], total_count: 1, page: 1, page_size: 30 })
 })
 
 afterEach(() => {
@@ -118,7 +118,7 @@ describe("W6 admin audit log localization", () => {
   it.each(["en", "ar"])("localizes audit empty and error states in %s", async (lang) => {
     adminServiceMock.getUsageLogsFiltered
       .mockRejectedValueOnce(new Error("internal service detail"))
-      .mockResolvedValueOnce({ items: [], total: 0, page: 1, has_more: false })
+      .mockResolvedValueOnce({ items: [], total_count: 0, page: 1, page_size: 30 })
     renderLocalized(<AuditLogPage />, lang)
 
     const alert = await screen.findByRole("alert")

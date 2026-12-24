@@ -248,7 +248,7 @@ async def test_an_arabic_brand_name_is_also_searched_in_english(monkeypatch):
     provider = _provider()
     provider.resolve_count = 30
     ads = await provider.search("طلبات", max_records=15)
-    assert [p.get("q") or p["advertiser_id"] for p in posted] == ["طلبات", "Talabat", "555555"]
+    assert [p.get("q") or p["advertiser_id"] for p in posted] == ["طلبات", "Talabat", "555555", "555555"]
     assert provider.last_mode == "advertiser" and provider.also_searched == "Talabat" and len(ads) == 1
 
 
@@ -310,3 +310,46 @@ async def test_the_translation_asks_a_model_the_account_can_use(monkeypatch):
     monkeypatch.setattr(call_policy, "complete_chat", fake_chat)
     assert await qt.english_form("طلبات") == "Talabat"
     assert asked["model"] != "llama-3.1-8b-instant" and set(DEFAULT_MODELS) <= {asked["model"], *asked["fallback_models"]}
+
+
+@pytest.mark.asyncio
+async def test_a_discover_search_asks_for_long_running_ads_first(monkeypatch):
+    def results(payload):
+        if "start_date" in payload:
+            return [{**_ad("222222", "Nike", f"Old {i}"), "provider_id": f"old{i}"} for i in range(4)]
+        return [{**_ad("222222", "Nike", "Old 0"), "provider_id": "old0"},
+                {**_ad("222222", "Nike", "Fresh"), "provider_id": "fresh"}]
+
+    posted = _fake_metapi(monkeypatch, results)
+    provider = _provider()
+    provider.resolve_count = 30
+    ads = await provider.search("222222", max_records=15)
+
+    assert [p["count"] for p in posted] == [10, 11]  # 4 found, so 11 are left of 15
+    assert posted[0]["active_status"] == "active" and posted[0]["start_date"]["max"]
+    assert all(p["sort_data"] == mp.MOST_SEEN_FIRST for p in posted)
+    assert len(ads) == 5  # the ad in both reads is kept once
+
+
+@pytest.mark.asyncio
+async def test_a_chosen_date_or_status_is_not_overridden(monkeypatch):
+    posted = _fake_metapi(monkeypatch, lambda payload: [_ad("222222", "Nike")])
+    provider = _provider()
+    provider.resolve_count = 30
+    await provider.search("222222", max_records=15, filters={"active_status": "inactive"})
+    assert len(posted) == 1 and posted[0]["active_status"] == "inactive" and posted[0]["count"] == 15
+
+
+def test_an_ended_ad_counts_only_the_days_it_ran():
+    item = {**_ad("222222", "Nike"), "creation_time": "2024-01-01T08:00:00.000Z", "delivery_stop_time": "2024-01-21T08:00:00.000Z"}
+    assert _provider()._parse_metapi_ads([item], "nike")[0].days_active == 20
+
+
+@pytest.mark.parametrize("page, names, found", [
+    ("noon Egypt", ["نون", "Noon"], True), ("Noon نون", ["نون", "Noon"], True), ("نون السعودية", ["نون"], True),
+    ("Vodafone Saudi Arabia", ["vodafone"], True), ("نون للطاقة المتجددة - العراق", ["نون"], False),
+    ("Noon Deals", ["noon"], False), ("Nike Shoes PH", ["nike"], False), ("Egypt", ["noon"], False),
+])
+def test_a_brands_local_page_is_recognised(page, names, found):
+    match = mp.pick_regional_page([{"provider_page_id": "222222", "provider_page_name": page}], names)
+    assert match == (("222222", page) if found else None)

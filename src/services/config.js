@@ -24,9 +24,8 @@ export const JOB_POLL_INTERVAL_MS = 400
 /**
  * Ceiling on how long the client polls one job before treating it as stalled.
  *
- * The server marks a job interrupted by a restart as failed within roughly two
- * minutes, so this is only a backstop for a job that is stuck in some way the
- * server has not noticed. It must stay comfortably above that window or the
- * client would give up before the real reason arrives.
+ * Reaching it cancels the job, so it must stay above the server's own limit
+ * (DISCOVER_JOB_DEADLINE_S, 10 minutes). Otherwise the page would stop a slow
+ * search that the server is still willing to finish.
  */
-export const JOB_POLL_TIMEOUT_MS = 240000
+export const JOB_POLL_TIMEOUT_MS = 660000

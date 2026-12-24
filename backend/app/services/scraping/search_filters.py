@@ -100,8 +100,8 @@ def metapi_task_filters(filters: Optional[Dict[str, Any]], *, advertiser: bool) 
     for key in ("active_status", "media_type", "publisher_platforms", "content_languages"):
         if key in f and not (key == "media_type" and f[key] == "all"):
             payload[key] = f[key]
-    if "start_date_min" in f:
-        payload["start_date[min]"] = f["start_date_min"]
-    if "start_date_max" in f:
-        payload["start_date[max]"] = f["start_date_max"]
+    # Nested, as in the JSON examples of the docs; "start_date[min]" is the URL form.
+    dates = {k: f[f"start_date_{k}"] for k in ("min", "max") if f"start_date_{k}" in f}
+    if dates:
+        payload["start_date"] = dates
     return payload

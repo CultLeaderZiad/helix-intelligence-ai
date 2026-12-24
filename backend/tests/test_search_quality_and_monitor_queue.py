@@ -234,7 +234,7 @@ async def test_a_brand_whose_ads_ended_is_still_found(ended_brand):
     provider.resolve_count = 30
     ads = await provider.search("zeta", max_records=15)
     assert provider.last_mode == "advertiser" and [a.brand_name for a in ads] == ["Zeta"]
-    assert len(posted) == 3
+    assert len(posted) == 4  # the page is read twice: long-running ads, then the most seen
 
 
 @pytest.mark.asyncio

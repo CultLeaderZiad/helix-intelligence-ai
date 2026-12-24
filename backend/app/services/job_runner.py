@@ -179,18 +179,46 @@ async def run_jobs(stop: asyncio.Event, worker_id: str, poll_interval_s: float =
     reconciler = asyncio.create_task(reconciliation_loop())
     scheduler = asyncio.create_task(monitor_scheduler_loop(stop))
     delay = poll_interval_s
+    slots = max(1, int(getattr(_settings(), "WORKER_CONCURRENCY", 1) or 1))
+    running: set[asyncio.Task] = set()
+
+    async def run_item(work_id: str) -> None:
+        """One claimed item. Whatever happens to it, the loop keeps polling."""
+        global last_work_monotonic
+        try:
+            await execute_work_item(work_id, worker_id)
+        except asyncio.CancelledError:
+            if outer_cancel_requested():
+                raise
+            logger.warning("a search was cancelled mid-run; the worker keeps polling")
+        except Exception as exc:  # the item's lease handles retries
+            logger.exception("work item %s failed: %s", work_id, exc)
+        finally:
+            last_work_monotonic = time.monotonic()
+
     try:
         while not stop.is_set():
             last_poll_monotonic = time.monotonic()
+            if len(running) >= slots:
+                # Full: claim the next item as soon as one finishes.
+                stopping = asyncio.ensure_future(stop.wait())
+                try:
+                    await asyncio.wait({*running, stopping}, return_when=asyncio.FIRST_COMPLETED, timeout=poll_interval_s)
+                finally:
+                    stopping.cancel()
+                continue
             try:
                 work_id = await claim_next_work_item(worker_id)
                 if work_id:
                     last_work_monotonic = time.monotonic()
                     delay = poll_interval_s
                     logger.info("claimed work item %s", work_id)
-                    await execute_work_item(work_id, worker_id)
-                    last_work_monotonic = time.monotonic()
+                    task = asyncio.create_task(run_item(work_id))
+                    running.add(task)
+                    task.add_done_callback(running.discard)
                     continue
+                if running:
+                    last_work_monotonic = time.monotonic()
                 _fire_pulse()
                 if await _wait_or_wake(stop, delay):
                     delay = poll_interval_s
@@ -199,11 +227,17 @@ async def run_jobs(stop: asyncio.Event, worker_id: str, poll_interval_s: float =
             except asyncio.CancelledError:
                 if stop.is_set() or outer_cancel_requested():
                     raise
-                logger.warning("a search was cancelled mid-run; the worker keeps polling")
             except Exception as exc:  # keep the loop alive; the item's lease handles retries
                 logger.exception("worker loop error: %s", exc)
                 await _wait(stop, poll_interval_s)
+        if running:  # a normal stop lets the claimed items finish
+            await asyncio.gather(*running, return_exceptions=True)
     finally:
+        # Forced shutdown: cancelled items keep their lease and are reclaimed.
+        for task in list(running):
+            task.cancel()
+        if running:
+            await asyncio.gather(*running, return_exceptions=True)
         _wake = None
         _fire_pulse()  # release anything waiting on the idle pulse
         _pulse = None

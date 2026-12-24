@@ -4,6 +4,7 @@ import { getAccessToken } from "@/services/sessionStore"
 import { JOB_POLL_INTERVAL_MS } from "@/services/config"
 import { isJobTerminal } from "@/lib/constants"
 import { pollDelay, useJobLifecycle } from "./useJobLifecycle"
+import { clearActiveSearch, getPendingSubmit, readActiveSearch, saveActiveSearch, setPendingSubmit } from "./activeSearch"
 
 export const PHASE = {
   IDLE: "idle",
@@ -87,6 +88,7 @@ export function useDiscoverySearch() {
       if (!lifecycle.isCurrent(run)) return
       setResults(payload)
       setPhase(PHASE.READY)
+      clearActiveSearch(jobId)
     } catch (err) {
       if (!lifecycle.isCurrent(run)) return
       setError(err)
@@ -153,6 +155,7 @@ export function useDiscoverySearch() {
 
     lifecycle.finish(run)
     pollStateRef.current = null
+    clearActiveSearch(context.jobId)
     if (next.status === "failed") {
       setError(new Error(next.error ?? "Discovery job failed"))
       setPhase(PHASE.ERROR)
@@ -355,16 +358,67 @@ export function useDiscoverySearch() {
     return () => document.removeEventListener("visibilitychange", onVisibilityChange)
   }, [])
 
-  useEffect(() => () => {
-    const context = activeJobRef.current
-    if (
-      context && !isTerminalStatus(context.status) &&
-      !context.cancelRequested && getAccessToken() === context.sessionToken
-    ) {
-      context.cancelRequested = true
-      void callServerCancel(context).catch(() => {})
+  // Leaving the page only stops the polling. The job keeps running on the
+  // server, and opening the page again follows it from where it is.
+  useEffect(() => {
+    const submitting = getPendingSubmit()
+    if (submitting && submitting.sessionToken === getAccessToken()) {
+      followSubmit(submitting)
+      return
     }
+    const saved = readActiveSearch()
+    if (saved) void resume(saved)
   }, [])
+
+  async function resume({ jobId, params }) {
+    const operationId = ++operationRef.current
+    const sessionToken = getAccessToken()
+    const run = lifecycle.begin(() => onJobDeadline(operationId))
+    if (!run) return
+    setLastParams(params)
+    setPhase(PHASE.RUNNING)
+    try {
+      const next = await discoverService.getJobStatus(jobId, { signal: run.signal })
+      if (!lifecycle.isCurrent(run)) return
+      follow(run, operationId, sessionToken, params, { ...next, job_id: next.job_id ?? jobId })
+    } catch (err) {
+      if (!lifecycle.isCurrent(run)) return
+      lifecycle.finish(run)
+      // Gone, or another account's job: forget it. Anything else may pass, so keep it for next time.
+      if (err?.status === 404 || err?.status === 403) {
+        clearActiveSearch(jobId)
+        setPhase(PHASE.IDLE)
+        return
+      }
+      const context = { jobId, sessionToken, operationId, status: "running", params, cancelRequested: false, cancelFailed: false, cancelReason: null }
+      activeJobRef.current = context
+      activeJobId.current = jobId
+      setError(err)
+      setPhase(PHASE.ERROR)
+    }
+  }
+
+  function follow(run, operationId, sessionToken, params, created) {
+    const context = {
+      jobId: created.job_id,
+      sessionToken,
+      operationId,
+      status: created.status ?? "queued",
+      params,
+      cancelRequested: CANCELLING_STATUSES.has(created.status),
+      cancelFailed: false,
+      cancelReason: null,
+    }
+    activeJobRef.current = context
+    activeJobId.current = created.job_id
+    setJob(created)
+    if (isTerminalStatus(context.status)) {
+      finishTerminal(run, context, created, params)
+      return
+    }
+    setPhase(context.cancelRequested ? PHASE.CANCELLING : PHASE.RUNNING)
+    startPolling(run, context, params, JOB_POLL_INTERVAL_MS)
+  }
 
   function submit(params = {}) {
     const previous = activeJobRef.current
@@ -373,9 +427,43 @@ export function useDiscoverySearch() {
       return
     }
 
-    const operationId = ++operationRef.current
+    // The request has its own signal: leaving the page must not drop it.
+    const controller = new AbortController()
     const sessionToken = getAccessToken()
-    const run = lifecycle.begin(() => onJobDeadline(operationId))
+    const submitting = {
+      params,
+      sessionToken,
+      abort: () => controller.abort(),
+      promise: null,
+    }
+    submitting.promise = discoverService.search(params, { signal: controller.signal })
+      .then((created) => {
+        if (controller.signal.aborted) {
+          // Stopped while the server was creating it: stop the job as well.
+          if (created?.job_id && getAccessToken() === sessionToken) {
+            void callServerCancel({ jobId: created.job_id, sessionToken }).catch(() => {})
+          }
+        } else if (created?.job_id && getAccessToken() === sessionToken) {
+          saveActiveSearch(created.job_id, params)
+        }
+        return created
+      })
+      .finally(() => {
+        if (getPendingSubmit() === submitting) setPendingSubmit(null)
+      })
+    getPendingSubmit()?.abort()
+    clearActiveSearch()
+    setPendingSubmit(submitting)
+    followSubmit(submitting)
+  }
+
+  function followSubmit(submitting) {
+    const { params, sessionToken } = submitting
+    const operationId = ++operationRef.current
+    const run = lifecycle.begin(() => {
+      submitting.abort()
+      onJobDeadline(operationId)
+    })
     if (!run) return
     activeJobRef.current = null
     activeJobId.current = null
@@ -387,43 +475,15 @@ export function useDiscoverySearch() {
     setPhase(PHASE.SUBMITTING)
     setLastParams(params)
 
-    void (async () => {
-      try {
-        const created = await discoverService.search(params, { signal: run.signal })
-        if (!lifecycle.isCurrent(run)) {
-          if (getAccessToken() === sessionToken && created?.job_id) {
-            const staleContext = {
-              jobId: created.job_id,
-              sessionToken,
-              operationId,
-            }
-            void callServerCancel(staleContext).catch(() => {})
-          }
-          return
-        }
-        const jobId = created.job_id
-        const context = {
-          jobId,
-          sessionToken,
-          operationId,
-          status: created.status ?? "queued",
-          params,
-          cancelRequested: false,
-          cancelFailed: false,
-          cancelReason: null,
-        }
-        activeJobRef.current = context
-        activeJobId.current = jobId
-        setJob(created)
-        setPhase(PHASE.RUNNING)
-        startPolling(run, context, params, JOB_POLL_INTERVAL_MS)
-      } catch (err) {
-        if (!lifecycle.isCurrent(run)) return
-        setError(err)
-        setPhase(PHASE.ERROR)
-        lifecycle.finish(run)
-      }
-    })()
+    submitting.promise.then((created) => {
+      if (!lifecycle.isCurrent(run)) return
+      follow(run, operationId, sessionToken, params, created)
+    }, (err) => {
+      if (!lifecycle.isCurrent(run)) return
+      setError(err)
+      setPhase(PHASE.ERROR)
+      lifecycle.finish(run)
+    })
   }
 
   /**
@@ -495,6 +555,7 @@ export function useDiscoverySearch() {
     }
 
     if (context?.status === "succeeded" && phase === PHASE.FETCHING_RESULTS) {
+      clearActiveSearch(context.jobId)
       operationRef.current += 1
       lifecycle.invalidate()
       pollStateRef.current = null
@@ -509,6 +570,8 @@ export function useDiscoverySearch() {
     }
 
     if (phase === PHASE.SUBMITTING) {
+      getPendingSubmit()?.abort()
+      setPendingSubmit(null)
       operationRef.current += 1
       lifecycle.invalidate()
       pollStateRef.current = null

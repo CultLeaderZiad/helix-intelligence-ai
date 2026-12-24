@@ -68,6 +68,7 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   document.body.replaceChildren()
+  window.dispatchEvent(new Event("helix:session-clearing"))
   localStorage.removeItem("helix_access_token")
   if (originalVisibility) {
     Object.defineProperty(document, "visibilityState", originalVisibility)
@@ -193,5 +194,67 @@ describe("Discover server cancellation", () => {
     })
 
     expect(discoverService.cancelJob).not.toHaveBeenCalled()
+  })
+})
+
+describe("Leaving Discover while a search runs", () => {
+  const leave = () => flush(() => { act(() => root.unmount()); root = null })
+
+  it("does not cancel the search, and shows its results on return", async () => {
+    discoverService.search.mockResolvedValue({ job_id: "job-7", status: "running" })
+    discoverService.getJobStatus.mockResolvedValue({ job_id: "job-7", status: "running" })
+    discoverService.getJobResults.mockResolvedValue({ items: [{ id: "a" }], total: 1 })
+    mount()
+    await flush(() => latest.submit({ query: "nike.com" }))
+    await advance(400)
+    await leave()
+    expect(discoverService.cancelJob).not.toHaveBeenCalled()
+
+    discoverService.getJobStatus.mockResolvedValue({ job_id: "job-7", status: "succeeded" })
+    mount()
+    await flush()
+    expect(latest.phase).toBe(PHASE.READY)
+    expect(latest.lastParams.query).toBe("nike.com")
+    expect(latest.results.total).toBe(1)
+    expect(discoverService.search).toHaveBeenCalledTimes(1)
+
+    // Seen once, so the next visit starts clean.
+    await leave()
+    mount()
+    await flush()
+    expect(latest.phase).toBe(PHASE.IDLE)
+  })
+
+  it("picks up a search that was still being submitted", async () => {
+    const pending = deferred()
+    discoverService.search.mockReturnValue(pending.promise)
+    discoverService.getJobStatus.mockResolvedValue({ job_id: "job-8", status: "running" })
+    mount()
+    await flush(() => latest.submit({ query: "adidas.com" }))
+    await leave()
+    mount()
+    await flush()
+    expect(latest.phase).toBe(PHASE.SUBMITTING)
+    await flush(() => pending.resolve({ job_id: "job-8", status: "queued" }))
+    expect(latest.phase).toBe(PHASE.RUNNING)
+    expect(discoverService.search).toHaveBeenCalledTimes(1)
+  })
+
+  it("forgets a job that is gone or belongs to someone else", async () => {
+    localStorage.setItem("helix_active_search", JSON.stringify({ jobId: "old", params: { query: "x" } }))
+    discoverService.getJobStatus.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }))
+    mount()
+    await flush()
+    expect(latest.phase).toBe(PHASE.IDLE)
+    expect(localStorage.getItem("helix_active_search")).toBeNull()
+  })
+
+  it("forgets the search when the user signs out", async () => {
+    discoverService.search.mockResolvedValue({ job_id: "job-9", status: "running" })
+    mount()
+    await flush(() => latest.submit({ query: "x" }))
+    expect(localStorage.getItem("helix_active_search")).toContain("job-9")
+    window.dispatchEvent(new Event("helix:session-clearing"))
+    expect(localStorage.getItem("helix_active_search")).toBeNull()
   })
 })

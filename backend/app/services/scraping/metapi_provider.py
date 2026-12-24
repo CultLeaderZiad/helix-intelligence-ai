@@ -5,7 +5,7 @@ import unicodedata
 import re
 from typing import List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from app.services.scraping.base import ScraperProvider, RawCreative
 from app.services.scraping.search_filters import metapi_task_filters
 from app.core.config import settings
@@ -17,6 +17,9 @@ _PAGE_ID = re.compile(r"^\d{5,20}$")
 # Asked for explicitly: a live run on 2026-12-22 without it returned almost only
 # ads started that day (small sellers), although Metapi documents this as its default.
 MOST_SEEN_FIRST = {"mode": "total_impressions", "direction": "desc"}
+
+# An advertiser keeps paying for an ad this long only when it works.
+LONG_RUNNING_DAYS = 30
 
 _NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global", "com", "corp", "corporation",
                   "company", "limited", "gmbh", "plc", "الرسمية", "الرسمي")
@@ -164,6 +167,47 @@ def pick_brand_page(items: list, brand: str) -> Optional[Tuple[str, str]]:
     return max(counts.items(), key=lambda kv: kv[1])[0]
 
 
+_PLACES = (
+    "egypt", "ksa", "saudi", "saudi arabia", "uae", "emirates", "kuwait", "qatar", "bahrain", "oman", "jordan",
+    "lebanon", "iraq", "morocco", "algeria", "tunisia", "libya", "sudan", "palestine", "yemen", "syria", "turkey",
+    "arabia", "mena", "middle east", "gcc", "usa", "uk", "france", "germany", "spain", "italy", "india", "canada",
+    "australia", "مصر", "السعودية", "الامارات", "الإمارات", "الكويت", "قطر", "البحرين", "عمان", "سلطنة عمان",
+    "الاردن", "الأردن", "لبنان", "العراق", "المغرب", "الجزائر", "تونس", "ليبيا", "السودان", "فلسطين", "اليمن", "سوريا",
+)
+
+
+def pick_regional_page(items: list, names: List[str]) -> Optional[Tuple[str, str]]:
+    """A brand's local page ("noon Egypt") or one named in two scripts ("Noon نون").
+
+    Used when no page is named exactly like the brand. Nothing but the brand's
+    own names and a country may be in the page name, so "Noon Deals" and
+    "نون للطاقة المتجددة" are not taken for noon. Most ads wins.
+    """
+    brands = {n for n in map(_norm, names) if n}
+    extra = {n for n in map(_norm, _PLACES) if n} | {n for n in map(_norm, _NAME_SUFFIXES) if n}
+    if not brands:
+        return None
+
+    def only_known_words(text: str, had_brand: bool = False) -> bool:
+        if not text:
+            return had_brand
+        return any(
+            text.startswith(word) and only_known_words(text[len(word):], had_brand or word in brands)
+            for word in brands | extra
+        )
+
+    counts: dict = {}
+    for item in items or []:
+        page_id = str(item.get("provider_page_id") or "").strip()
+        name = str(item.get("provider_page_name") or "").strip()
+        words = [_norm(w) for w in name.split() if _norm(w)]
+        if not (page_id and _PAGE_ID.match(page_id) and words and len(words) <= 6):
+            continue
+        if only_known_words("".join(words)):
+            counts[(page_id, name)] = counts.get((page_id, name), 0) + 1
+    return max(counts.items(), key=lambda kv: kv[1])[0] if counts else None
+
+
 MAX_PAGE_CANDIDATES = 8
 
 
@@ -308,7 +352,7 @@ class MetapiProvider(ScraperProvider):
         try:
             page_id = page_id_from_query(query)
             if page_id:
-                items = await self._run_task({"advertiser_id": page_id, "count": int(max_records), **metapi_task_filters(filters, advertiser=True)}, progress_callback)
+                items = await self._advertiser_ads(page_id, int(max_records), filters, progress_callback)
                 if items is None:
                     return []
                 self.last_mode = "advertiser"
@@ -328,7 +372,7 @@ class MetapiProvider(ScraperProvider):
                 identity = await site_identity(site)
                 site_page = ad_library_page_id(identity.get("facebook"))
                 if site_page:
-                    items = await self._run_task({"advertiser_id": site_page, "count": int(max_records), **metapi_task_filters(filters, advertiser=True)}, progress_callback)
+                    items = await self._advertiser_ads(site_page, int(max_records), filters, progress_callback)
                     if items:
                         self.last_mode = "advertiser"
                         self.resolved_page_id = site_page
@@ -339,7 +383,8 @@ class MetapiProvider(ScraperProvider):
                 brand_names += [n for n in (social_term(identity.get("facebook") or ""), identity.get("site_name")) if n]
 
             def find_page(items: list) -> Optional[Tuple[str, str]]:
-                return next((m for m in (pick_brand_page(items, n) for n in brand_names) if m), None)
+                exact = next((m for m in (pick_brand_page(items, n) for n in brand_names) if m), None)
+                return exact or pick_regional_page(items, brand_names)
 
             base_count = max(int(max_records), int(settings.METAPI_RESOLVE_COUNT))
             resolve_count = max(base_count, int(self.resolve_count or 0))
@@ -433,9 +478,7 @@ class MetapiProvider(ScraperProvider):
                     page_id, page_name = match
                     if progress_callback:
                         await progress_callback(0, "Found the advertiser page; loading its ads...")
-                    advertiser_items = await self._run_task(
-                        {"advertiser_id": page_id, "count": int(max_records), **metapi_task_filters(filters, advertiser=True)}, progress_callback
-                    )
+                    advertiser_items = await self._advertiser_ads(page_id, int(max_records), filters, progress_callback)
                     if advertiser_items:
                         self.last_mode = "advertiser"
                         self.resolved_page_id = page_id
@@ -455,6 +498,36 @@ class MetapiProvider(ScraperProvider):
         parsed = self._parse_metapi_ads(items, label)
         self.last_outcome = "success" if parsed else "empty"
         return parsed
+
+    async def _advertiser_ads(self, page_id: str, count: int, filters=None, progress_callback=None) -> Optional[list]:
+        """One page's ads. None when nothing could be read.
+
+        Unsorted, Metapi returns the page's newest ads, so a busy brand showed
+        only ads started yesterday. A Discover search therefore asks first for
+        ads that have been running for a month or more, then fills the rest with
+        the most seen ones. Both reads together never collect more than `count`.
+        Monitors keep the plain read: they are there to notice new ads.
+        """
+        base = {"advertiser_id": page_id, **metapi_task_filters(filters, advertiser=True)}
+        if not getattr(self, "resolve_count", None):
+            return await self._run_task({**base, "count": count}, progress_callback)
+        proven: Optional[list] = []
+        if not {"active_status", "start_date"} & set(base):
+            month_ago = (datetime.now(timezone.utc) - timedelta(days=LONG_RUNNING_DAYS)).date().isoformat()
+            proven = await self._run_task({
+                **base, "count": max(1, count * 2 // 3), "active_status": "active",
+                "start_date": {"max": month_ago}, "sort_data": MOST_SEEN_FIRST,
+            }, progress_callback)
+            if proven is None and self.records_refused:
+                return None
+        rest_count = count - len(proven or [])
+        rest = await self._run_task({**base, "count": rest_count, "sort_data": MOST_SEEN_FIRST}, progress_callback) if rest_count > 0 else []
+        if rest is None:
+            if not proven:
+                return None
+            self.records_refused = False  # what was already found still counts
+        known = {str(i.get("provider_id")) for i in proven or []}
+        return (proven or []) + [i for i in rest or [] if str(i.get("provider_id")) not in known]
 
     async def _run_task(self, payload: dict, progress_callback=None) -> Optional[list]:
         """One Metapi task: reserve its records, run it, then count what it really returned."""
@@ -602,7 +675,14 @@ class MetapiProvider(ScraperProvider):
                     dt_start = datetime.fromisoformat(dt_clean)
                     if dt_start.tzinfo is None:
                         dt_start = dt_start.replace(tzinfo=timezone.utc)
-                    days_active = max(1, (now - dt_start.astimezone(timezone.utc)).days)
+                    # An ad that ended stopped counting on its last day.
+                    until = now
+                    if end_date:
+                        dt_end = datetime.fromisoformat(end_date.replace("Z", "+00:00").split("+")[0])
+                        if dt_end.tzinfo is None:
+                            dt_end = dt_end.replace(tzinfo=timezone.utc)
+                        until = min(now, dt_end.astimezone(timezone.utc))
+                    days_active = max(1, (until - dt_start.astimezone(timezone.utc)).days)
                     days_known = True
                 except Exception:
                     days_active = 1

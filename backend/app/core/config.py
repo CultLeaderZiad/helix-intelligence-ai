@@ -309,6 +309,9 @@ class Settings(BaseSettings):
     # process wakes the loop at once, so Discover latency does not change.
     # For WORKER_ACTIVE_WINDOW_S after the last claimed item the cap is
     # WORKER_ACTIVE_MAX_S, so retries and follow-up items start quickly.
+    # Searches and monitor runs one worker process runs side by side, so a slow
+    # search does not hold up everyone queued behind it.
+    WORKER_CONCURRENCY: int = max(1, int(os.getenv("WORKER_CONCURRENCY", "3")))
     WORKER_IDLE_MAX_S: float = float(os.getenv("WORKER_IDLE_MAX_S", "1800"))
     WORKER_ACTIVE_MAX_S: float = float(os.getenv("WORKER_ACTIVE_MAX_S", "15"))
     WORKER_ACTIVE_WINDOW_S: float = float(os.getenv("WORKER_ACTIVE_WINDOW_S", "600"))
