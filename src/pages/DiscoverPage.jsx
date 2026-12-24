@@ -126,6 +126,7 @@ export function DiscoverPage() {
     error,
     cancelError,
     submit,
+    clearResults,
     refine,
     loadMore,
     loadingMore,
@@ -159,16 +160,16 @@ export function DiscoverPage() {
 
   /* Sync completed search results with SearchContext across tabs */
   useEffect(() => {
-    if (phase === PHASE.READY && results && query) {
+    if (phase === PHASE.READY && results && lastParams?.query) {
       persistCompletedSearch({
-        query: query.trim(),
+        query: lastParams.query,
         jobId: job?.job_id,
         total: results.total,
         items: results.items,
         tookMs: results.took_ms,
       })
     }
-  }, [phase, results, query, job?.job_id, persistCompletedSearch])
+  }, [phase, results, lastParams?.query, job?.job_id, persistCompletedSearch])
 
   /* Sync active creative */
   useEffect(() => {
@@ -286,7 +287,8 @@ export function DiscoverPage() {
     }).catch(() => false)
     // A failed free read must never turn into a paid search: show the error
     // and let the user choose "Run fresh search" themselves.
-    if (!opened) setStoredOffer({ ...stored, openFailed: true })
+    if (opened) clearResults()
+    else setStoredOffer({ ...stored, openFailed: true })
   }
 
   function handleSortChange(next) {
@@ -326,6 +328,9 @@ export function DiscoverPage() {
     stage: "complete",
     records_found: latestSearch.total || latestSearch.items?.length || 0,
   } : job)
+
+  /* What the shown job or results were searched for. The box above may already hold the next query. */
+  const shownQuery = (job || results || isBusy ? lastParams?.query : latestSearch?.query) || query
 
   const items = displayResults?.items ?? []
   /* Zero-result honesty: the results endpoint never applies the filter
@@ -419,7 +424,7 @@ export function DiscoverPage() {
       {onboardingSaveError && <div role="alert" className="flex items-center gap-3 border-b border-border bg-surface p-3 text-sm"><span>{t("onboardingSaveFailed")}</span><Button onClick={finishOnboarding}>{t("retry")}</Button></div>}
       <BreadcrumbBar
         className=""
-        trail={[copy.discovery, copy.liveSearch, query ? `"${query}"` : null].filter(Boolean)}
+        trail={[copy.discovery, copy.liveSearch, shownQuery ? `"${shownQuery}"` : null].filter(Boolean)}
         meta={
           phase === PHASE.READY && results
             ? `${formatInt(results?.total ?? 0)} records${elapsedMs ? ` · ${formatDuration(elapsedMs)}` : ""}`
@@ -472,7 +477,7 @@ export function DiscoverPage() {
       {showProgress ? (
         <JobProgress
           job={job}
-          query={query}
+          query={shownQuery}
           onCancel={cancel}
           onRetry={retry}
           cancelError={cancelError}
@@ -485,7 +490,7 @@ export function DiscoverPage() {
 
       {(phase === PHASE.READY || (phase === PHASE.IDLE && displayResults)) && displayResults ? (
         <ResultSummary
-          query={query || latestSearch?.query || ""}
+          query={shownQuery}
           results={displayResults}
           sort={sort}
           filterCount={activeFilterCount}
@@ -495,7 +500,7 @@ export function DiscoverPage() {
 
       {(phase === PHASE.READY || (phase === PHASE.IDLE && displayResults)) && displayResults ? (
         <CompanyCheckPanel
-          query={query || latestSearch?.query || ""}
+          query={shownQuery}
           adCount={Number.isFinite(displayResults?.total) ? displayResults.total : (items?.length ?? null)}
         />
       ) : null}
@@ -595,7 +600,7 @@ export function DiscoverPage() {
 
             {phase === PHASE.IDLE && items.length === 0 && displayJob?.entity_profile ? (
               <div className="flex flex-1 flex-col overflow-y-auto">
-                <EntityDossierCard profile={displayJob.entity_profile} query={query || latestSearch?.query} isZeroResults={true} />
+                <EntityDossierCard profile={displayJob.entity_profile} query={shownQuery} isZeroResults={true} />
               </div>
             ) : null}
 
@@ -667,7 +672,7 @@ export function DiscoverPage() {
             {phase === PHASE.READY && items.length === 0 ? (
               displayJob?.entity_profile ? (
                 <div className="flex flex-1 flex-col overflow-y-auto">
-                  <EntityDossierCard profile={displayJob.entity_profile} query={query} isZeroResults={true} />
+                  <EntityDossierCard profile={displayJob.entity_profile} query={shownQuery} isZeroResults={true} />
                   <div className="flex flex-col items-center justify-center p-8 text-center">
                     <p className="max-w-md text-xs leading-relaxed text-text-muted">
                       {displayJob?.stage_label && displayJob.stage_label !== "complete"
@@ -694,7 +699,7 @@ export function DiscoverPage() {
                   description={
                     scrapedNothing
                       ? displayJob?.stage === "zero_results"
-                        ? w8.noAdsFound(displayJob.query || query)
+                        ? w8.noAdsFound(displayJob.query || shownQuery)
                         : displayJob?.stage_label && displayJob?.stage !== "complete"
                         ? displayJob.stage_label
                         : "The ad libraries had no active ads for this query. Try the company domain or a broader keyword, then run the search again."
@@ -714,7 +719,7 @@ export function DiscoverPage() {
             {(phase === PHASE.READY || (phase === PHASE.IDLE && items.length > 0)) && items.length > 0 ? (
               <>
                 {displayJob?.entity_profile ? (
-                  <EntityDossierCard profile={displayJob.entity_profile} query={query || latestSearch?.query} isZeroResults={false} />
+                  <EntityDossierCard profile={displayJob.entity_profile} query={shownQuery} isZeroResults={false} />
                 ) : null}
                 <div className="flex flex-wrap items-stretch bg-surface">
                   <div className="min-w-0 flex-1">
@@ -824,7 +829,8 @@ export function DiscoverPage() {
           setSelectedId(null)
           const opened = await openSearchSession(item).catch(() => false)
           // Nothing stored to show (failed or empty): run it again.
-          if (!opened) {
+          if (opened) clearResults()
+          else {
             setAppliedFilters(draftFilters)
             submit({ query: item.query, filters: draftFilters, sort, query_language: queryLanguage })
           }

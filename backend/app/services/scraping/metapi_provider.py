@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import logging
 import time
 import unicodedata
@@ -20,6 +21,10 @@ MOST_SEEN_FIRST = {"mode": "total_impressions", "direction": "desc"}
 
 # An advertiser keeps paying for an ad this long only when it works.
 LONG_RUNNING_DAYS = 30
+
+# Keeps an English search alive after its Discover search stopped needing it, so
+# the records it really used are still counted.
+_english_tasks: set = set()
 
 _NAME_SUFFIXES = ("official", "inc", "llc", "ltd", "co", "store", "shop", "global", "com", "corp", "corporation",
                   "company", "limited", "gmbh", "plc", "الرسمية", "الرسمي")
@@ -292,6 +297,42 @@ def _first_page_name(items: list) -> Optional[str]:
     return None
 
 
+class _EnglishSearch:
+    """The English form of an Arabic search, running beside it. Optional: it never fails the search."""
+
+    def __init__(self, provider: "MetapiProvider", query: str, keyword_payload: dict, base_count: int):
+        self.needed = True
+        self._task = asyncio.create_task(self._run(provider, query, keyword_payload, base_count))
+        _english_tasks.add(self._task)
+        self._task.add_done_callback(_english_tasks.discard)
+
+    async def _run(self, provider, query, keyword_payload, base_count) -> Tuple[Optional[str], Optional[list]]:
+        from app.services import query_translator
+
+        english = None
+        try:
+            english = await query_translator.english_form(query, org_id=provider.org_id)
+            if not english or not self.needed:
+                return english, None
+            payload = {"active_status": "all", **keyword_payload, "q": english}
+            items = await provider._run_task(payload)
+            if items is None and provider.records_refused and payload["count"] > base_count:
+                items = await provider._run_task({**payload, "count": base_count})
+            return english, items
+        except Exception as exc:
+            logger.warning("English search failed; keeping the original results: %s", exc)
+            return english, None
+
+    async def result(self, progress_callback=None) -> Tuple[Optional[str], Optional[list]]:
+        """Wait for it, reporting progress so the job is not taken for a stalled one."""
+        started = time.monotonic()
+        while not self._task.done():
+            if progress_callback:
+                await progress_callback(int(time.monotonic() - started), "Searching in English too...")
+            await asyncio.wait({self._task}, timeout=5)
+        return self._task.result()
+
+
 class MetapiProvider(ScraperProvider):
     """
     Metapi Domain Trace Scraper Provider.
@@ -397,6 +438,9 @@ class MetapiProvider(ScraperProvider):
                 "search_type": "keyword_exact_phrase",
                 "sort_data": MOST_SEEN_FIRST,
             }
+            # An Arabic search is run in English at the same time: waiting for the first to end
+            # before starting the second made these searches take up to twice as long.
+            english_search = self._start_english_search(search_query, keyword_payload, base_count) if self.resolve_count else None
             keyword_items = await self._run_task(keyword_payload, progress_callback)
             if keyword_items is None and self.records_refused and resolve_count > base_count:
                 # The larger read no longer fits this month's records; the normal one may.
@@ -431,18 +475,10 @@ class MetapiProvider(ScraperProvider):
             match = find_page(keyword_items)
             page_term = search_query
             english = None
-            if not match and self.resolve_count:
-                from app.services.query_translator import english_form
-
-                english = await english_form(search_query, org_id=self.org_id)
-            if english:
-                # One all-ads pass in English takes the place of the all-ads pass below.
-                if progress_callback:
-                    await progress_callback(0, "Searching in English too...")
-                english_payload = {**keyword_payload, "q": english, "count": resolve_count}
-                english_payload.setdefault("active_status", "all")
-                english_items = await self._run_task(english_payload, progress_callback)
-                self.records_refused = False  # optional step: what was already found still counts
+            if english_search and match:
+                english_search.needed = False
+            elif english_search:
+                english, english_items = await english_search.result(progress_callback)
                 if english_items:
                     self.also_searched = page_term = english
                     brand_names.append(english)
@@ -450,6 +486,7 @@ class MetapiProvider(ScraperProvider):
                     keyword_items = english_items + [i for i in keyword_items if str(i.get("provider_id")) not in known]
                     match = find_page(keyword_items)
             # After an all-ads pass there is nothing more to find: asking again only costs time and records.
+            # The English pass reads all ads too, so it takes the place of this one.
             if not match and not english and not searched_all and self.resolve_count and not (filters or {}).get("active_status"):
                 # Without a status filter Metapi returns running ads only, which hides a brand
                 # whose own ads have ended. Look once through all ads for the brand's page.
@@ -493,6 +530,15 @@ class MetapiProvider(ScraperProvider):
         except Exception as e:
             logger.error(f"Metapi API request failed: {e}")
             return []
+
+    def _start_english_search(self, search_query: str, keyword_payload: dict, base_count: int) -> Optional["_EnglishSearch"]:
+        """Start the English form of an Arabic search in the background; None for any other text."""
+        from app.services import query_translator
+
+        if not query_translator.is_arabic(search_query):
+            return None
+        # A copy, so a refusal here is never read as a refusal of the main search.
+        return _EnglishSearch(copy.copy(self), search_query, keyword_payload, base_count)
 
     def _finish(self, items: list, label: str) -> List[RawCreative]:
         parsed = self._parse_metapi_ads(items, label)

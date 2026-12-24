@@ -252,6 +252,94 @@ async def test_an_arabic_brand_name_is_also_searched_in_english(monkeypatch):
     assert provider.last_mode == "advertiser" and provider.also_searched == "Talabat" and len(ads) == 1
 
 
+def _parallel_searches(monkeypatch, english_page, arabic_page, english_waits_for=None):
+    """Both searches need the other to have started before either can finish."""
+    import asyncio
+    from app.services import query_translator
+
+    async def talabat(_query, org_id=None):
+        return "Talabat"
+
+    monkeypatch.setattr(query_translator, "english_form", talabat)
+    started, both, release = [], asyncio.Event(), asyncio.Event()
+
+    async def run_task(self, payload, progress_callback=None):
+        if "advertiser_id" in payload:
+            return [_ad(payload["advertiser_id"], "Talabat", "Own ad")]
+        started.append(payload["q"])
+        if len(started) == 2:
+            both.set()
+        await asyncio.wait_for(both.wait(), 2)
+        if payload["q"] == "Talabat":
+            if english_waits_for == "release":
+                await release.wait()
+            return english_page
+        return arabic_page
+
+    monkeypatch.setattr(MetapiProvider, "_run_task", run_task)
+    provider = _provider()
+    provider.resolve_count = 30
+    return provider, started, release
+
+
+@pytest.mark.asyncio
+async def test_the_arabic_and_english_searches_run_at_the_same_time(monkeypatch):
+    provider, started, _ = _parallel_searches(
+        monkeypatch, [{**_ad("555555", "Talabat"), "provider_id": 2}], [_ad("111111", "متجر الورد")])
+    ads = await provider.search("طلبات", max_records=15)
+    assert sorted(started) == sorted(["طلبات", "Talabat"])
+    assert provider.resolved_page_id == "555555" and ads
+
+
+@pytest.mark.asyncio
+async def test_a_brand_found_in_arabic_does_not_wait_for_english(monkeypatch):
+    import asyncio
+
+    provider, _, release = _parallel_searches(monkeypatch, [], [_ad("555555", "طلبات")], english_waits_for="release")
+    ads = await asyncio.wait_for(provider.search("طلبات", max_records=15), 5)
+    assert provider.resolved_page_id == "555555" and provider.also_searched is None and ads
+    assert mp._english_tasks  # still finishing, so its records are counted
+    release.set()
+    await asyncio.gather(*mp._english_tasks)
+
+
+@pytest.mark.asyncio
+async def test_unrelated_english_ads_never_hide_the_brands_arabic_page(monkeypatch):
+    from app.services import query_translator
+
+    async def talabat(_query, org_id=None):
+        return "Talabat"
+
+    monkeypatch.setattr(query_translator, "english_form", talabat)
+
+    def results(payload):
+        if "advertiser_id" in payload:
+            return [_ad("555555", "طلبات", "Own ad")]
+        if payload["search_type"] == "keyword_unordered":
+            return [_ad("555555", "طلبات")]
+        return [] if payload["q"] == "طلبات" else [_ad("111111", "Pizza Place", "Order on Talabat")]
+
+    _fake_metapi(monkeypatch, results)
+    provider = _provider()
+    provider.resolve_count = 30
+    await provider.search("طلبات", max_records=15)
+    assert provider.last_mode == "advertiser" and provider.resolved_page_id == "555555"
+
+
+@pytest.mark.asyncio
+async def test_a_failed_english_search_keeps_the_arabic_results(monkeypatch):
+    from app.services import query_translator
+
+    async def broken(_query, org_id=None):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(query_translator, "english_form", broken)
+    _fake_metapi(monkeypatch, lambda payload: [_ad("111111", "متجر الورد", "طلبات العيد")])
+    provider = _provider()
+    provider.resolve_count = 30
+    assert await provider.search("طلبات", max_records=15)
+
+
 @pytest.mark.asyncio
 async def test_english_form_is_none_unless_a_real_latin_answer_came_back(monkeypatch):
     from types import SimpleNamespace
@@ -281,8 +369,9 @@ async def test_an_arabic_name_with_no_ads_stops_after_three_passes(monkeypatch):
     provider = _provider()
     provider.resolve_count = 30
     assert await provider.search("نون", max_records=15) == []
-    assert [(p["q"], p["search_type"]) for p in posted] == [
-        ("نون", "keyword_exact_phrase"), ("نون", "keyword_unordered"), ("Noon", "keyword_exact_phrase")]
+    # The English pass runs beside the Arabic ones, so only which passes ran matters.
+    assert sorted((p["q"], p["search_type"]) for p in posted) == sorted([
+        ("نون", "keyword_exact_phrase"), ("نون", "keyword_unordered"), ("Noon", "keyword_exact_phrase")])
     assert provider.also_searched is None
 
 

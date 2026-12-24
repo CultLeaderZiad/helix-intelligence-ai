@@ -240,6 +240,28 @@ describe("Leaving Discover while a search runs", () => {
     expect(discoverService.search).toHaveBeenCalledTimes(1)
   })
 
+  it("puts finished results away, but never a search that is being submitted or running", async () => {
+    const pending = deferred()
+    discoverService.search.mockReturnValue(pending.promise)
+    discoverService.getJobStatus.mockResolvedValue({ job_id: "job-10", status: "running" })
+    mount()
+    const beforeSubmit = latest.clearResults
+    await flush(() => latest.submit({ query: "adidas.com" }))
+    await flush(() => beforeSubmit())
+    expect(latest.phase).toBe(PHASE.SUBMITTING)
+    await flush(() => pending.resolve({ job_id: "job-10", status: "queued" }))
+    await flush(() => latest.clearResults())
+    expect(latest.phase).toBe(PHASE.RUNNING)
+
+    discoverService.getJobStatus.mockResolvedValue({ job_id: "job-10", status: "succeeded" })
+    discoverService.getJobResults.mockResolvedValue({ total: 1, items: [{ id: "a" }] })
+    await advance(10000)
+    expect(latest.phase).toBe(PHASE.READY)
+    await flush(() => latest.clearResults())
+    expect(latest.phase).toBe(PHASE.IDLE)
+    expect(latest.results).toBeNull()
+  })
+
   it("forgets a job that is gone or belongs to someone else", async () => {
     localStorage.setItem("helix_active_search", JSON.stringify({ jobId: "old", params: { query: "x" } }))
     discoverService.getJobStatus.mockRejectedValue(Object.assign(new Error("Not found"), { status: 404 }))
