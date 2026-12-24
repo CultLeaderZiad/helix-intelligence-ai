@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/context/LanguageContext"
 import { toRecordUsage } from "@/hooks/useRecordUsage"
 import { ArchiveSearch } from "../ArchiveSearch"
-import { StoredResultsPrompt } from "../StoredResultsPrompt"
 
 const { search } = vi.hoisted(() => ({ search: vi.fn() }))
 vi.mock("@/services", () => ({ archiveService: { search } }))
@@ -46,22 +45,5 @@ describe("W9-1 archive search", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search your archive" }), { target: { value: "zz" } })
     fireEvent.click(screen.getByRole("button", { name: "Search archive" }))
     await waitFor(() => expect(screen.getByText(/No archived ads match "zz"/)).toBeTruthy())
-  })
-})
-
-describe("W9-1 stored results first", () => {
-  it("offers stored results for 0 records next to a fresh run with its estimate", () => {
-    const onView = vi.fn()
-    const onFresh = vi.fn()
-    wrap(<StoredResultsPrompt stored={{ job_id: "j", total: 12, searched_at: "2026-11-10T08:00:00Z" }} estimate={30} onView={onView} onFresh={onFresh} onCancel={vi.fn()} />)
-    expect(screen.getByText(/12 ads from a search on 2026-11-10/)).toBeTruthy()
-    fireEvent.click(screen.getByRole("button", { name: "View stored results (0 records)" }))
-    fireEvent.click(screen.getByRole("button", { name: "Run fresh search (up to 30 records)" }))
-    expect(onView).toHaveBeenCalledOnce()
-    expect(onFresh).toHaveBeenCalledOnce()
-  })
-  it("renders nothing without a stored search", () => {
-    const { container } = wrap(<StoredResultsPrompt stored={null} estimate={30} onView={() => {}} onFresh={() => {}} onCancel={() => {}} />)
-    expect(container.textContent).toBe("")
   })
 })

@@ -49,6 +49,7 @@ function fromServerDraft(row) {
     query: row.query,
     requirements: row.notes || "",
     filters: row.filters || {},
+    jobId: row.job_id || null,
     timestamp: row.created_at || new Date().toISOString(),
     server: true,
   }
@@ -299,9 +300,10 @@ export function SearchProvider({ children }) {
     const title = (draft.title || query).trim()
     const notes = (draft.requirements || draft.notes || "").trim()
     const filters = draft.filters || {}
+    const jobId = draft.jobId || null
     if (canUseServer) {
       // Throws on failure so the caller can tell the user it was not saved.
-      const saved = fromServerDraft(await discoverService.saveDraft({ title, query, notes, filters }))
+      const saved = fromServerDraft(await discoverService.saveDraft({ title, query, notes, filters, ...(jobId ? { job_id: jobId } : {}) }))
       setDrafts((prev) => [saved, ...prev.filter((d) => d.id !== saved.id)])
       return saved
     }
@@ -311,6 +313,7 @@ export function SearchProvider({ children }) {
       query,
       requirements: notes,
       filters,
+      jobId,
       timestamp: new Date().toISOString(),
     }
     setDrafts((prev) => [entry, ...prev.filter((d) => d.id !== entry.id)].slice(0, 30))

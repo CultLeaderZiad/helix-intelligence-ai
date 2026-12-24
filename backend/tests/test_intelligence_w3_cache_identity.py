@@ -101,7 +101,7 @@ def test_multiselect_filter_order_is_not_semantic(name):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", ["running", "succeeded"])
+@pytest.mark.parametrize("status", ["queued", "running"])
 async def test_persisted_filter_identity_and_equivalence(cache_db, status):
     db, user, org = cache_db
     with mocks(org):
@@ -126,7 +126,7 @@ async def test_persisted_namespace_separates_results(cache_db, change):
     with mocks(org), patch.object(discover_service, "_discovery_cache_provider_identity", return_value="provider-a"):
         first = await discover_service.trigger_search(db, SearchParams(query="nike"), user.id)
         row = await db.get(ScrapeJob, first.job_id)
-        row.status, row.record_count = "succeeded", 10
+        row.status = "running"
         await db.flush()
         with ExitStack() as stack:
             if change == "org":
@@ -215,33 +215,17 @@ async def test_downgrade_with_distinct_active_filter_jobs_aborts_without_data_lo
 
 
 @pytest.mark.asyncio
-# W8: an empty result is reused only inside DISCOVER_ZERO_RESULT_CACHE_MINUTES (default 60),
-# so (0 ads, 2 h old) must not be reused; see the next test for the window itself.
-@pytest.mark.parametrize("record_count,age_hours,status", [(0, 2, "succeeded"), (10, 13, "succeeded"), (10, 0, "failed")])
-async def test_empty_expired_and_failed_results_are_not_reused(cache_db, record_count, age_hours, status):
+@pytest.mark.parametrize("status,record_count", [("succeeded", 10), ("succeeded", 0), ("failed", 0)])
+async def test_a_finished_search_never_answers_a_new_one(cache_db, status, record_count):
     db, user, org = cache_db
     with mocks(org):
         first = await discover_service.trigger_search(db, SearchParams(query="nike"), user.id)
         row = await db.get(ScrapeJob, first.job_id)
         row.status, row.record_count = status, record_count
-        row.created_at = discover_service._utcnow() - datetime.timedelta(hours=age_hours)
         await db.flush()
         second = await discover_service.trigger_search(db, SearchParams(query="nike"), user.id)
         assert second.job_id != first.job_id
 
-
-
-@pytest.mark.asyncio
-async def test_a_recent_empty_result_is_reused_inside_the_zero_result_window(cache_db):
-    db, user, org = cache_db
-    with mocks(org):
-        first = await discover_service.trigger_search(db, SearchParams(query="nike"), user.id)
-        row = await db.get(ScrapeJob, first.job_id)
-        row.status, row.record_count = "succeeded", 0
-        row.created_at = discover_service._utcnow() - datetime.timedelta(minutes=10)
-        await db.flush()
-        second = await discover_service.trigger_search(db, SearchParams(query="nike"), user.id)
-        assert second.job_id == first.job_id
 
 def test_provider_configuration_identity_tracks_enabled_chain_not_credentials():
     provider = SimpleNamespace(
@@ -275,12 +259,15 @@ async def test_concurrent_requests_use_database_uniqueness(cache_db, different_f
     async def request(country):
         async with worker_session_maker() as request_db:
             execute = request_db.execute
+            waited = False
             async def synchronized_execute(statement, *args, **kwargs):
+                nonlocal waited
                 result = await execute(statement, *args, **kwargs)
-                # Both requests observe the completed-result miss before either
+                # Both requests see that nothing is running before either
                 # inserts. This exercises the unique-index recovery, not merely
                 # a sequential read hitting an already committed active job.
-                if "scrape_jobs.record_count >" in str(statement):
+                if not waited and "scrape_jobs.cache_identity =" in str(statement):
+                    waited = True
                     await barrier.wait()
                 return result
             with patch.object(request_db, "execute", side_effect=synchronized_execute):

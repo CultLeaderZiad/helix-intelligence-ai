@@ -29,9 +29,7 @@ import w5Discover from "@/i18n/w5Discover"
 import { useW8Copy } from "@/i18n/w8Product"
 import { useW9Copy } from "@/i18n/w9Product"
 import { ArchiveSearch } from "@/features/archive/ArchiveSearch"
-import { StoredResultsPrompt } from "@/features/archive/StoredResultsPrompt"
 import { useRecordUsage } from "@/hooks/useRecordUsage"
-import { discoverService } from "@/services"
 import { useW92Copy } from "@/i18n/w9_2Product"
 import { LoadedResultsFilters } from "@/features/discover/LoadedResultsFilters"
 import { EMPTY_LOADED_FILTERS, applyLoadedFilters } from "@/features/discover/loadedFilters"
@@ -67,9 +65,6 @@ import { useLanguage } from "@/context/LanguageContext"
 
 import { Link, useSearchParams } from "react-router-dom"
 
-/* D1: stored searches younger than this are offered before a paid run. */
-const STORED_MAX_AGE_DAYS = 7
-
 export function DiscoverPage() {
   const [searchParams] = useSearchParams()
   const { latestSearch, saveCompletedSearch, selectActiveCreative, openSearchSession } = useSearchContext()
@@ -86,11 +81,7 @@ export function DiscoverPage() {
   const [shortcutToast, setShortcutToast] = useState(null)
   const sentinelRef = useRef(null)
   const { usage: recordUsage, refresh: refreshRecordUsage } = useRecordUsage()
-  /* D1: a recent stored search for this query, offered before a paid run. */
-  const [storedOffer, setStoredOffer] = useState(null)
   const [query, setQuery] = useState(() => searchParams.get("q") || latestSearch?.query || "")
-  const queryRef = useRef(query)
-  queryRef.current = query
   const [queryLanguage, setQueryLanguage] = useState(() => {
     try {
       return localStorage.getItem("helix_search_lang") === "ar" ? "ar" : "en"
@@ -239,7 +230,6 @@ export function DiscoverPage() {
   }
 
   function runFresh() {
-    setStoredOffer(null)
     setSelectedId(null)
     setLoadedFilters(EMPTY_LOADED_FILTERS)
     setAppliedFilters(draftFilters)
@@ -248,47 +238,9 @@ export function DiscoverPage() {
     setTimeout(refreshRecordUsage, 5000)
   }
 
-  async function runDiscovery() {
-    if (!query.trim()) return
-    // Stored results ignore search-time filters, so only offer them for an
-    // unfiltered search. 404 (nothing recent) or any error: run as before.
-    if (countActiveFilters(draftFilters) === 0) {
-      const asked = query.trim()
-      try {
-        const stored = await discoverService.getStoredResults(asked, { maxAgeDays: STORED_MAX_AGE_DAYS })
-        // The query may have been edited while the lookup ran: never offer
-        // (or open) results for a different query.
-        if (queryRef.current.trim() !== asked) return
-        if (stored?.job_id && (stored.total ?? 0) > 0) {
-          setStoredOffer({ ...stored, query: asked })
-          return
-        }
-      } catch {
-        /* no stored search: fall through */
-      }
-    }
-    runFresh()
-  }
-
-  async function viewStored() {
-    const stored = storedOffer
-    if (!stored || stored.query !== query.trim()) {
-      setStoredOffer(null)
-      return
-    }
-    setStoredOffer(null)
-    setSelectedId(null)
-    const opened = await openSearchSession({
-      query: stored.query,
-      job_id: stored.job_id,
-      status: "succeeded",
-      items: stored.items,
-      total: stored.total,
-    }).catch(() => false)
-    // A failed free read must never turn into a paid search: show the error
-    // and let the user choose "Run fresh search" themselves.
-    if (opened) clearResults()
-    else setStoredOffer({ ...stored, openFailed: true })
+  /* Every run is a new search. Old results open only from the history or a saved draft. */
+  function runDiscovery() {
+    if (query.trim()) runFresh()
   }
 
   function handleSortChange(next) {
@@ -465,13 +417,6 @@ export function DiscoverPage() {
           {w9.searchEstimate(recordUsage.estimates?.discover_search, recordUsage.remaining)}
         </p>
       ) : null}
-      <StoredResultsPrompt
-        stored={storedOffer && storedOffer.query === query.trim() ? storedOffer : null}
-        estimate={recordUsage?.estimates?.discover_search}
-        onView={viewStored}
-        onFresh={runFresh}
-        onCancel={() => setStoredOffer(null)}
-      />
       <ArchiveSearch defaultOpen={false} />
 
       {showProgress ? (
@@ -835,8 +780,19 @@ export function DiscoverPage() {
             submit({ query: item.query, filters: draftFilters, sort, query_language: queryLanguage })
           }
         }}
-        onSelectDraft={(draft) => {
-          setQuery(draft.query || draft.title)
+        currentResults={
+          items.length && shownQuery === query.trim()
+            ? { jobId: job?.job_id || latestSearch?.job_id || latestSearch?.jobId, total: displayResults.total }
+            : null
+        }
+        onSelectDraft={async (draft) => {
+          const draftQuery = draft.query || draft.title
+          setQuery(draftQuery)
+          if (draft.jobId) {
+            setSelectedId(null)
+            const opened = await openSearchSession({ query: draftQuery, job_id: draft.jobId, status: "succeeded" }).catch(() => false)
+            if (opened) clearResults()
+          }
           const next = { ...EMPTY_FILTERS, ...(draft.filters || {}) }
           setDraftFilters(next)
           setAppliedFilters(next)

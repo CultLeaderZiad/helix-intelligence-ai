@@ -160,6 +160,7 @@ class SearchDraftCreate(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     notes: str = Field(default="", max_length=2000)
     filters: Optional[Dict[str, Any]] = None
+    job_id: Optional[str] = Field(default=None, max_length=64)
 
 
 @router.get("/drafts")
@@ -174,7 +175,8 @@ async def save_search_draft(
     current_user: User = Depends(get_current_user),
 ):
     return await search_draft_service.save_draft(
-        db, current_user, title=body.title, query=body.query, notes=body.notes, filters=body.filters
+        db, current_user, title=body.title, query=body.query, notes=body.notes, filters=body.filters,
+        job_id=body.job_id,
     )
 
 

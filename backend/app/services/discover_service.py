@@ -526,14 +526,11 @@ async def trigger_search(
     )
     org_id = org.id
 
-    # 2. Duplicate-search guards.
-    # 2a. Active guard: an identical query is already queued/running in this
+    # 2. Duplicate-search guard: an identical query is already queued/running in this
     #     org -> return that job, so the second request polls the first
     #     search's result instead of creating (and charging) a duplicate.
-    # 2b. 12-hour cache: only reuse a job that actually stored ads. A succeeded
-    #     zero-result (Meta Graph with no commercial coverage) must not block
-    #     Metapi/Adyntel after keys are added.
-    twelve_hours_ago = _utcnow() - datetime.timedelta(hours=12)
+    # Nothing else is reused: a finished search is never the answer to a new
+    # one. Old results are opened from the search history or a saved draft.
     filters = search_params.filters.model_dump() if hasattr(search_params.filters, "model_dump") else (search_params.filters or {})
     cache_identity = discovery_cache_identity(
         query=scrape_query, filters=filters, org_id=org_id,
@@ -550,37 +547,6 @@ async def trigger_search(
     active_job = active_job_result.scalar_one_or_none()
     if active_job:
         return _job_response(active_job)
-
-    duplicate_job_result = await db.execute(
-        select(ScrapeJob)
-        .where(ScrapeJob.org_id == org_id)
-        .where(ScrapeJob.cache_identity == cache_identity)
-        .where(ScrapeJob.status == "succeeded")
-        .where(ScrapeJob.record_count > 0)
-        .where(ScrapeJob.created_at >= twelve_hours_ago)
-        .order_by(ScrapeJob.created_at.desc())
-        .limit(1)
-    )
-    duplicate_job = duplicate_job_result.scalar_one_or_none()
-    if duplicate_job:
-        return _job_response(duplicate_job)
-
-    # 2c. A very recent identical search that found no ads is shown again
-    #     instead of calling the provider again (its credit was refunded).
-    zero_window = max(0, int(settings.DISCOVER_ZERO_RESULT_CACHE_MINUTES))
-    if zero_window:
-        recent_empty = (await db.execute(
-            select(ScrapeJob)
-            .where(ScrapeJob.org_id == org_id)
-            .where(ScrapeJob.cache_identity == cache_identity)
-            .where(ScrapeJob.status == "succeeded")
-            .where(ScrapeJob.record_count == 0)
-            .where(ScrapeJob.created_at >= _utcnow() - datetime.timedelta(minutes=zero_window))
-            .order_by(ScrapeJob.created_at.desc())
-            .limit(1)
-        )).scalar_one_or_none()
-        if recent_empty:
-            return _job_response(recent_empty)
 
     # 3. Per-workspace daily search cap. Counted before any provider work and
     #    never lowered by a refund, so refunded searches still count.
@@ -639,24 +605,18 @@ async def trigger_search(
             select(ScrapeJob)
             .where(ScrapeJob.org_id == org_id)
             .where(ScrapeJob.cache_identity == cache_identity)
-            .where(ScrapeJob.status.in_(("queued", "running", "succeeded")))
+            .where(ScrapeJob.status.in_(("queued", "running")))
             .order_by(ScrapeJob.created_at.desc())
             .limit(1)
         )
         winner = winner_result.scalar_one_or_none()
-        winner_created = winner.created_at if winner else None
-        if winner_created is not None and winner_created.tzinfo is None:
-            winner_created = winner_created.replace(tzinfo=datetime.timezone.utc)
-        if winner and (winner.status in ("queued", "running") or (
-            winner.status == "succeeded" and (winner.record_count or 0) > 0
-            and winner_created and winner_created >= twelve_hours_ago
-        )):
+        if winner:
             return _job_response(winner)
         raise HTTPException(
             status_code=409,
             detail={
                 "code": "duplicate_search",
-                "message": "A search for this query is already in progress or was just completed. Please retry in a moment.",
+                "message": "A search for this query is already in progress. Please retry in a moment.",
             },
         )
 

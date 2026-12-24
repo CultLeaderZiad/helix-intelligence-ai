@@ -482,7 +482,7 @@ Discover uses an ordered, cost-aware canonical chain to avoid unnecessary API co
 5. ScrapeGraph Enrichment (capped at top 2 landing pages)
 ```
 
-- **Query Caching**: Succeeded queries are cached for **12 hours** per organization. Duplicate searches within 12 hours return cached jobs instantly with 0 credits deducted.
+- **No result reuse**: Every search runs again and gets its own results. Only an identical search that is still running is joined instead of started twice. Old results are opened from the search history or a saved draft.
 - **Honest Zero-Results**: Never fakes creatives; there is no mock mode. Returns clear report of all attempted sources.
 
 ---
@@ -744,9 +744,7 @@ workspaces.
   - `provider_calls` counts paid provider calls. Over
     `DISCOVER_DAILY_PROVIDER_CALLS_PER_WORKSPACE` (default 6) the call is
     refused, so one workspace cannot use up the global budget.
-- An identical search that found no ads within
-  `DISCOVER_ZERO_RESULT_CACHE_MINUTES` (default 60) is shown again without a
-  new provider call or charge.
+- Repeating a search runs and charges it again, including one that found no ads.
 - The per-IP rate limit, the global provider budget and the per-job attempt cap
   are unchanged and are not affected by refunds.
 

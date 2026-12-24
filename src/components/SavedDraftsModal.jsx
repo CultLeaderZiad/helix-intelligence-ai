@@ -15,10 +15,11 @@ import { useW8Copy } from "@/i18n/w8Product"
  * @param {{
  *   isOpen: boolean, onClose: () => void,
  *   onSelectSearch?: (item: any) => void, onSelectDraft?: (draft: any) => void,
- *   currentQuery?: string, currentFilters?: Record<string, unknown>
+ *   currentQuery?: string, currentFilters?: Record<string, unknown>,
+ *   currentResults?: { jobId?: string, total?: number } | null
  * }} props
  */
-export function SavedDraftsModal({ isOpen, onClose, onSelectSearch, onSelectDraft, currentQuery = "", currentFilters = {} }) {
+export function SavedDraftsModal({ isOpen, onClose, onSelectSearch, onSelectDraft, currentQuery = "", currentFilters = {}, currentResults = null }) {
   const { searchHistory, drafts, saveDraft, deleteDraft, refreshFromServer, serverSynced } = useSearchContext()
   const { isRtl } = useLanguage()
   const c = useW8Copy()
@@ -50,7 +51,7 @@ export function SavedDraftsModal({ isOpen, onClose, onSelectSearch, onSelectDraf
     setSaving(true)
     setError("")
     try {
-      await saveDraft({ title: draftTitle.trim() || query, query, requirements: draftNotes.trim(), filters: currentFilters })
+      await saveDraft({ title: draftTitle.trim() || query, query, requirements: draftNotes.trim(), filters: currentFilters, jobId: currentResults?.jobId })
       setDraftTitle("")
       setDraftNotes("")
       setSavedSuccess(true)
@@ -177,7 +178,7 @@ export function SavedDraftsModal({ isOpen, onClose, onSelectSearch, onSelectDraf
                         }}
                         className="flex items-center gap-1 text-xs"
                       >
-                        {c.draftsLoad} <Arrow className="h-3 w-3" aria-hidden="true" />
+                        {draft.jobId ? c.draftsOpenResults : c.draftsLoad} <Arrow className="h-3 w-3" aria-hidden="true" />
                       </Button>
                       <button type="button" onClick={() => handleDelete(draft.id)} className="rounded p-1 text-text-faint hover:bg-surface hover:text-danger" title={c.draftsDelete} aria-label={c.draftsDelete}>
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -206,7 +207,7 @@ export function SavedDraftsModal({ isOpen, onClose, onSelectSearch, onSelectDraf
               <div>
                 <label htmlFor="draft-target-input" className="mb-1 block font-mono text-xs text-text-muted">{c.draftsFieldQuery}</label>
                 <input id="draft-target-input" type="text" value={currentQuery} readOnly className="h-8 w-full rounded border border-border bg-surface-2/50 px-3 text-xs text-text-muted" />
-                <p className="mt-1 font-mono text-[10px] text-text-faint">{c.draftsFiltersNote}</p>
+                <p className="mt-1 font-mono text-[10px] text-text-faint">{currentResults?.jobId ? c.draftsResultsNote(currentResults.total || 0) : c.draftsFiltersNote}</p>
               </div>
               <div>
                 <label htmlFor="draft-notes-input" className="mb-1 block font-mono text-xs text-text-muted">{c.draftsFieldNotes}</label>

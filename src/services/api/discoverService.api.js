@@ -50,16 +50,6 @@ const discoverService = {
     return request(`/discovery/jobs/${encodeURIComponent(jobId)}/results`, { signal, params })
   },
 
-  /**
-   * Latest finished search for this query that found ads within maxAgeDays.
-   * 0 records, 0 credits; rejects with status 404 when there is none.
-   * @param {string} query
-   * @param {{maxAgeDays?: number, page_size?: number}} [options]
-   */
-  getStoredResults(query, { maxAgeDays = 7, page_size = 20 } = {}) {
-    return request("/discovery/stored-results", { params: { query, max_age_days: maxAgeDays, page: 1, page_size } })
-  },
-
   /** Who this company is and whether its own site is ready to be found. Public files only; cached a week. */
   companyCheck(q) {
     return request("/discovery/company-check", { params: { q } })
@@ -75,9 +65,9 @@ const discoverService = {
     return request("/discovery/drafts")
   },
 
-  /** @param {{title?: string, query: string, notes?: string, filters?: Record<string, unknown>}} draft */
-  saveDraft({ title = "", query, notes = "", filters = {} }) {
-    return request("/discovery/drafts", { method: "POST", body: { title, query, notes, filters } })
+  /** @param {{title?: string, query: string, notes?: string, filters?: Record<string, unknown>, job_id?: string}} draft */
+  saveDraft({ title = "", query, notes = "", filters = {}, job_id }) {
+    return request("/discovery/drafts", { method: "POST", body: { title, query, notes, filters, job_id } })
   },
 
   /** @param {string} draftId */
