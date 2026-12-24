@@ -512,11 +512,11 @@ class MetapiProvider(ScraperProvider):
         if not getattr(self, "resolve_count", None):
             return await self._run_task({**base, "count": count}, progress_callback)
         proven: Optional[list] = []
-        if not {"active_status", "start_date[min]", "start_date[max]"} & set(base):
+        if not {"active_status", "start_date"} & set(base):
             month_ago = (datetime.now(timezone.utc) - timedelta(days=LONG_RUNNING_DAYS)).date().isoformat()
             proven = await self._run_task({
                 **base, "count": max(1, count * 2 // 3), "active_status": "active",
-                "start_date[max]": month_ago, "sort_data": MOST_SEEN_FIRST,
+                "start_date": {"max": month_ago}, "sort_data": MOST_SEEN_FIRST,
             }, progress_callback)
             if proven is None and self.records_refused:
                 return None

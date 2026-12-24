@@ -57,8 +57,7 @@ def test_keyword_payload_always_has_a_country_and_maps_dates():
         "media_type": "video",
         "publisher_platforms": ["facebook", "instagram"],
         "content_languages": ["en"],
-        "start_date[min]": "2026-10-01",
-        "start_date[max]": "2026-11-01",
+        "start_date": {"min": "2026-10-01", "max": "2026-11-01"},
     }
     assert metapi_task_filters({}, advertiser=False) == {"country": "ALL"}
 

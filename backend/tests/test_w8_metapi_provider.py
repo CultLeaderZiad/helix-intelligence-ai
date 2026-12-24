@@ -315,7 +315,7 @@ async def test_the_translation_asks_a_model_the_account_can_use(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_discover_search_asks_for_long_running_ads_first(monkeypatch):
     def results(payload):
-        if "start_date[max]" in payload:
+        if "start_date" in payload:
             return [{**_ad("222222", "Nike", f"Old {i}"), "provider_id": f"old{i}"} for i in range(4)]
         return [{**_ad("222222", "Nike", "Old 0"), "provider_id": "old0"},
                 {**_ad("222222", "Nike", "Fresh"), "provider_id": "fresh"}]
@@ -326,7 +326,7 @@ async def test_a_discover_search_asks_for_long_running_ads_first(monkeypatch):
     ads = await provider.search("222222", max_records=15)
 
     assert [p["count"] for p in posted] == [10, 11]  # 4 found, so 11 are left of 15
-    assert posted[0]["active_status"] == "active" and posted[0]["start_date[max]"]
+    assert posted[0]["active_status"] == "active" and posted[0]["start_date"]["max"]
     assert all(p["sort_data"] == mp.MOST_SEEN_FIRST for p in posted)
     assert len(ads) == 5  # the ad in both reads is kept once
 
