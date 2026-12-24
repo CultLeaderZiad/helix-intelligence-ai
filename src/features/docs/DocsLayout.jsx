@@ -125,7 +125,7 @@ export function DocsLayout({ activeDoc, children }) {
   }, [activeDoc])
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-bg text-text flex flex-col font-sans selection:bg-accent selection:text-black">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="site min-h-screen bg-bg text-text flex flex-col font-sans selection:bg-accent selection:text-black">
       {/* Skip to Content for keyboard accessibility */}
       <SkipToContent targetId="main-content" />
 

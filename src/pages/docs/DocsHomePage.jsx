@@ -70,7 +70,7 @@ export function DocsHomePage() {
   }, [])
 
   return (
-    <div dir={isArabic ? 'rtl' : 'ltr'} className="flex min-h-screen flex-col bg-bg text-text selection:bg-accent selection:text-black">
+    <div dir={isArabic ? 'rtl' : 'ltr'} className="site flex min-h-screen flex-col bg-bg text-text selection:bg-accent selection:text-black">
       <SkipToContent targetId="main-content" />
       <PublicHeader />
 
@@ -212,7 +212,7 @@ export function DocsHomePage() {
                     onClick={() => setOpenFaqIndex(isOpen ? null : index)}
                     aria-expanded={isOpen}
                     aria-controls={answerId}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-5 py-4 text-start text-sm font-semibold text-text transition-colors hover:text-accent"
+                    className="site flex min-h-12 w-full items-center justify-between gap-3 px-5 py-4 text-start text-sm font-semibold text-text transition-colors hover:text-accent"
                   >
                     <span>{t(questionKey)}</span>
                     <ChevronDown className={`h-4 w-4 shrink-0 text-text-muted transition-transform ${isOpen ? 'rotate-180 text-accent' : ''}`} aria-hidden="true" />

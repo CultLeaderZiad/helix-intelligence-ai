@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
  */
 const VARIANTS = {
   primary:
-    "bg-accent text-[#0A0A0A] hover:bg-accent-dim border border-accent hover:border-accent-dim font-medium",
+    "bg-accent text-[#0A0A0A] hover:bg-accent-dim border border-accent hover:border-accent-dim font-medium disabled:border-border-strong disabled:bg-surface-3 disabled:text-text-muted disabled:opacity-100",
   default:
     "bg-surface-2 text-text border border-border hover:border-border-strong hover:bg-surface-3",
   ghost:

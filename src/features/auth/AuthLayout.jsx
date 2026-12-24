@@ -6,31 +6,30 @@ import { useLanguage } from "@/context/LanguageContext"
  * the app shell.
  *
  * Deliberately NOT the "white card floating on a gradient blob" template:
- * a single max-width column sits on the app's hairline grid backdrop, and
+ * a single max-width column sits on the site colour, and
  * the form lives in the same bordered `surface` box the app uses for its
- * terminal states — so signing in feels like operating a technical tool,
- * not landing on a marketing page. No gradient, no glass, no shadow.
+ * terminal states — in the public site's colours. No gradient, no glass, no shadow.
  */
 export function AuthLayout({ eyebrow, title, description = null, children, footer }) {
   const { isRtl } = useLanguage()
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="flex min-h-dvh flex-col bg-bg">
+    <div dir={isRtl ? "rtl" : "ltr"} className="site flex min-h-dvh flex-col bg-bg">
       <PublicHeader />
 
-      <main className="grid-backdrop relative flex flex-1 flex-col items-center justify-center px-4 py-12">
+      <main className="relative flex flex-1 flex-col items-center justify-center px-4 py-12">
         <div className="flex w-full max-w-[380px] flex-col gap-6">
           <header className="flex flex-col gap-2">
             {eyebrow ? (
-              <span className="font-mono text-[10px] uppercase leading-none tracking-[0.12em] text-accent-dim">
+              <span className="text-sm text-text-faint">
                 {eyebrow}
               </span>
             ) : null}
-            <h1 className="text-pretty text-lg font-medium leading-tight tracking-tight text-text">
+            <h1 className="text-pretty text-3xl font-black leading-tight text-text rtl:leading-[1.4]">
               {title}
             </h1>
             {description ? (
-              <p className="text-pretty text-[13px] leading-relaxed text-text-muted">
+              <p className="text-pretty text-base leading-7 text-text-muted">
                 {description}
               </p>
             ) : null}
@@ -41,7 +40,7 @@ export function AuthLayout({ eyebrow, title, description = null, children, foote
           </div>
 
           {footer ? (
-            <p className="text-center text-xs leading-relaxed text-text-muted">
+            <p className="text-center text-sm leading-relaxed text-text-muted">
               {footer}
             </p>
           ) : null}

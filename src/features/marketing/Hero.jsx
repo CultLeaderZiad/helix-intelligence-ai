@@ -1,73 +1,37 @@
-import { ArrowLeft, ArrowRight, Search, Sparkles } from "lucide-react"
 import { Link } from "react-router-dom"
-import { useLanguage } from "@/context/LanguageContext"
-import { trialCopy, useTrialDays } from "@/hooks/useTrialDays"
+import { useTrialDays } from "@/hooks/useTrialDays"
+import { useLandingCopy } from "@/i18n/landing"
+import { RunTimeline } from "./RunTimeline"
 
 export function Hero() {
-  const { t, isRtl } = useLanguage()
+  const c = useLandingCopy()
   const trialDays = useTrialDays()
-  const cta = trialCopy(t("marketingStartTrial"), trialDays) || t("marketingCreateAccount")
 
   return (
-    <section className="relative overflow-hidden border-b border-white/[0.08] bg-[#07070a] text-white">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 sm:px-8 sm:py-28 lg:grid-cols-[1.1fr_0.9fr] lg:px-12">
-        <div className="max-w-3xl">
-          <p className="mb-5 inline-flex rounded border border-accent/25 bg-accent/5 px-3 py-1.5 font-mono text-xs text-accent">
-            {t("marketingHeroLabel")}
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
-            {t("marketingHeroTitle")}
-          </h1>
-          <p className="mt-6 max-w-2xl text-base leading-7 text-text-muted sm:text-lg">
-            {t("marketingHeroBody")}
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link
-              to="/sign-up"
-              className="inline-flex items-center gap-2 rounded bg-accent px-5 py-3 text-sm font-semibold text-black transition hover:brightness-110"
-            >
-              {cta}
-              {isRtl ? <ArrowLeft className="h-4 w-4" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-            </Link>
-            <a
-              href="#product"
-              className="text-sm font-medium text-text-muted underline decoration-white/25 underline-offset-4 hover:text-white"
-            >
-              {t("marketingCapabilities")}
-            </a>
-          </div>
-          {/* Unknown (loading or failed): say nothing about access rather than "granted by our team". */}
-          {trialDays !== null ? (
-            <p className="mt-6 text-sm text-text-muted">{trialCopy(t("marketingAdminAccess"), trialDays) || t("marketingAdminAccessNoTrial")}</p>
-          ) : null}
-          <p className="mt-2 max-w-2xl text-xs leading-5 text-text-faint">
-            {t("marketingHeroCaveat")}
-          </p>
+    <section className="mx-auto max-w-7xl px-5 pt-12 sm:px-8 sm:pt-16">
+      <h1 className="text-[clamp(2.5rem,7.4vw,6.25rem)] font-black leading-[1.08] text-text rtl:text-[clamp(2.5rem,5.8vw,5rem)] rtl:leading-[1.35]">
+        <span className="block">{c.heroTitle}</span>
+        <span className="block text-accent">{c.heroTitleAccent}</span>
+      </h1>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-7">
+        <p className="max-w-xl text-pretty text-lg leading-8 text-text-muted">{c.heroBody}</p>
+        <div>
+          <Link
+            to="/sign-up"
+            className="inline-flex min-h-14 items-center rounded-full bg-accent px-7 text-base font-bold text-black transition-colors duration-150 hover:bg-white"
+          >
+            {trialDays > 0 ? c.startTrial(trialDays) : c.createAccount}
+          </Link>
+          {/* Unknown (loading or failed) or no trial: promise nothing. */}
+          {trialDays > 0 ? <p className="mt-3 text-sm text-text-faint">{c.trialNote(trialDays)}</p> : null}
         </div>
-
-        <div className="mx-auto w-full max-w-md rounded-xl border border-white/10 bg-white/[0.03] p-5 shadow-2xl shadow-black/30">
-          <div className="flex items-center gap-3 border-b border-white/10 pb-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
-              <Search className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="font-semibold text-white">Helix Intelligence</p>
-              <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-text-faint">
-                {t("marketingCapabilities")}
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-3 pt-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-white/[0.08] bg-black/20 p-4">
-              <Search className="mb-3 h-4 w-4 text-accent" aria-hidden="true" />
-              <p className="text-sm font-medium text-white">{t("marketingDiscoverTitle")}</p>
-            </div>
-            <div className="rounded-lg border border-white/[0.08] bg-black/20 p-4">
-              <Sparkles className="mb-3 h-4 w-4 text-accent" aria-hidden="true" />
-              <p className="text-sm font-medium text-white">{t("marketingCreativeTitle")}</p>
-            </div>
-          </div>
-          <p className="mt-4 text-xs leading-5 text-text-faint">{trialCopy(t("marketingCapabilitiesIntro"), trialDays) || t("marketingCapabilitiesIntroNoTrial")}</p>
+      </div>
+      {/* The billboard: the board, then its two legs standing on the next section. */}
+      <div className="mt-12 lg:mx-14">
+        <RunTimeline />
+        <div className="flex justify-between px-[18%]" aria-hidden="true">
+          <span className="on-ink h-16 w-4 sm:h-24 sm:w-6" />
+          <span className="on-ink h-16 w-4 sm:h-24 sm:w-6" />
         </div>
       </div>
     </section>

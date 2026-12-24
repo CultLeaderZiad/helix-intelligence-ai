@@ -10,8 +10,13 @@ import { pricingService } from "@/services"
 let cached = null
 let pending = null
 
-export function __setTrialDaysForTests(value) {
-  cached = value
+const trialDaysOf = (data) => {
+  const days = Number(data?.trial_days)
+  return Number.isFinite(days) && days > 0 ? Math.floor(days) : 0
+}
+
+export function __setTrialDaysForTests(value, plans = []) {
+  cached = value === null ? null : { trial_days: value, plans }
   pending = null
 }
 
@@ -19,8 +24,7 @@ function load() {
   if (!pending) {
     pending = pricingService.getPricing()
       .then((data) => {
-        const days = Number(data?.trial_days)
-        cached = Number.isFinite(days) && days > 0 ? Math.floor(days) : 0
+        cached = data || {}
         return cached
       })
       .catch(() => {
@@ -31,15 +35,21 @@ function load() {
   return pending
 }
 
-export function useTrialDays() {
-  const [days, setDays] = useState(cached)
+/** The public pricing answer (trial length and listed plans), or null while unknown. */
+export function usePublicPricing() {
+  const [data, setData] = useState(cached)
   useEffect(() => {
     if (cached !== null) return undefined
     let active = true
-    load().then((value) => { if (active) setDays(value) })
+    load().then((value) => { if (active) setData(value) })
     return () => { active = false }
   }, [])
-  return days
+  return data
+}
+
+export function useTrialDays() {
+  const data = usePublicPricing()
+  return data === null ? null : trialDaysOf(data)
 }
 
 /** "Start your 7-day free trial" with the server's number, or null without a trial. */

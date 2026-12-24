@@ -163,7 +163,7 @@ function PageLoader() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: '#888', fontFamily: 'system-ui' }}>
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 24, marginBottom: 8 }}>⏳</div>
+        <img src="/brand/helix-mark.svg" alt="" width="28" height="28" style={{ margin: '0 auto 12px' }} />
         <div>Loading…</div>
       </div>
     </div>

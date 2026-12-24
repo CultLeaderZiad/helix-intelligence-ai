@@ -234,7 +234,7 @@ export function PublicUpdatesPage() {
   }, [updates, searchQuery, selectedCategory])
 
   return (
-    <div className="flex min-h-dvh flex-col bg-bg text-text selection:bg-accent selection:text-bg font-sans" dir={lang === "ar" ? "rtl" : "ltr"}>
+    <div className="site flex min-h-dvh flex-col bg-bg text-text selection:bg-accent selection:text-bg font-sans" dir={lang === "ar" ? "rtl" : "ltr"}>
       {/* Main App Public Header */}
       <PublicHeader />
 

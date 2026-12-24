@@ -2,6 +2,7 @@
 
 @import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource-variable/alexandria/index.css";
 
 /* ============================================================
    HELIX INTELLIGENCE — DESIGN TOKENS
@@ -11,19 +12,19 @@
 
 @theme {
   /* --- Surfaces (deepest -> raised) --- */
-  --color-bg: #09090b;
-  --color-surface: #111115;
-  --color-surface-2: #18181f;
-  --color-surface-3: #22222b;
+  --color-bg: #070b0a;
+  --color-surface: #0c1311;
+  --color-surface-2: #131d1a;
+  --color-surface-3: #1c2a25;
 
   /* --- Lines --- */
-  --color-border: #2a2a35;
-  --color-border-strong: #3f3f4e;
+  --color-border: #22322d;
+  --color-border-strong: #3b534b;
 
   /* --- Text (High-contrast, crisp, non-blurry) --- */
   --color-text: #ffffff;
-  --color-text-muted: #cbd5e1;
-  --color-text-faint: #94a3b8;
+  --color-text-muted: #c6d6cf;
+  --color-text-faint: #8fa79d;
 
   /* --- Single accent --- */
   --color-accent: #d7ff4f;
@@ -36,9 +37,35 @@
   --color-danger: #f87171;
   --color-info: #60a5fa;
 
+  /* --- Older screens use the stock grays; point them at the same ramp --- */
+  --color-slate-950: #070b0a;
+  --color-slate-900: #0c1311;
+  --color-slate-800: #1c2a25;
+  --color-slate-700: #3b534b;
+  --color-slate-600: #56766b;
+  --color-slate-500: #8fa79d;
+  --color-slate-400: #8fa79d;
+  --color-slate-300: #c6d6cf;
+  --color-neutral-950: #070b0a;
+  --color-neutral-900: #0c1311;
+  --color-neutral-800: #1c2a25;
+  --color-neutral-700: #3b534b;
+  --color-neutral-600: #56766b;
+  --color-neutral-500: #8fa79d;
+  --color-neutral-400: #8fa79d;
+  --color-neutral-300: #c6d6cf;
+  --color-zinc-950: #070b0a;
+  --color-zinc-900: #0c1311;
+  --color-zinc-800: #1c2a25;
+  --color-zinc-700: #3b534b;
+  --color-zinc-600: #56766b;
+  --color-zinc-500: #8fa79d;
+  --color-zinc-400: #8fa79d;
+  --color-zinc-300: #c6d6cf;
+
   /* --- Type --- */
-  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter Variable", "Alexandria Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "Alexandria Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* --- Radii: near-rectangular by decree --- */
   --radius-none: 0px;
@@ -97,7 +124,7 @@
   /* Crisp, tactile instrument scrollbars — easily visible and draggable */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #4b4b5e rgba(255, 255, 255, 0.04);
+    scrollbar-color: #3b534b rgba(255, 255, 255, 0.04);
   }
 
   ::-webkit-scrollbar {
@@ -108,15 +135,15 @@
     background: rgba(255, 255, 255, 0.03);
   }
   ::-webkit-scrollbar-thumb {
-    background: #4b4b5e;
+    background: #3b534b;
     border: 2px solid var(--color-bg);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #686882;
+    background: #56766b;
   }
   ::-webkit-scrollbar-thumb:active {
-    background: #818cf8;
+    background: var(--color-accent-dim);
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
@@ -135,11 +162,42 @@
     color: var(--color-text-muted);
   }
 
-  /* 1px hairline grid backdrop for empty regions */
+  /* Arabic letters join, so tracking and capitals do not apply */
+  [dir="rtl"] .label-mono {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* Dot-matrix backdrop for empty regions */
   .grid-backdrop {
-    background-image: linear-gradient(to right, #181822 1px, transparent 1px),
-      linear-gradient(to bottom, #181822 1px, transparent 1px);
-    background-size: 32px 32px;
+    background-image: radial-gradient(circle, #24352f 1px, transparent 1.5px);
+    background-size: 24px 24px;
+  }
+
+  /* Accent brackets on two corners of a readout */
+  .corner-marks {
+    position: relative;
+  }
+  .corner-marks::before,
+  .corner-marks::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 0 solid var(--color-accent);
+    pointer-events: none;
+  }
+  .corner-marks::before {
+    inset-block-start: -1px;
+    inset-inline-start: -1px;
+    border-block-start-width: 2px;
+    border-inline-start-width: 2px;
+  }
+  .corner-marks::after {
+    inset-block-end: -1px;
+    inset-inline-end: -1px;
+    border-block-end-width: 2px;
+    border-inline-end-width: 2px;
   }
 
   /* Terminal caret — used only while a job poll is actually live */
@@ -294,4 +352,68 @@
 @keyframes cyreax-sweep {
   0%, 55% { transform: translateX(-120%); }
   85%, 100% { transform: translateX(120%); }
+}
+
+/* ============================================================
+   PUBLIC SITE
+   The pages before sign-in use their own colours by re-pointing the
+   same tokens, so shared components need no variants. The app keeps
+   the dark theme above.
+   ============================================================ */
+.site {
+  --color-bg: #0d4a38;
+  --color-surface: #0a3d2e;
+  --color-surface-2: #11573f;
+  --color-surface-3: #1a6a50;
+  --color-border: #2c6e59;
+  --color-border-strong: #5c9a85;
+  --color-text: #ffffff;
+  --color-text-muted: #d6e7df;
+  --color-text-faint: #abcabd;
+  --site-ink: #06251c;
+  --site-paper: #f7f2e6;
+  --site-coral: #ffb7a1;
+  --font-sans: "Alexandria Variable", "Inter Variable", "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+/* Dark lettering on the paper, coral, white and lime blocks. */
+.site .on-light {
+  --color-text: #06251c;
+  --color-text-muted: #1d4436;
+  --color-text-faint: #2c5143;
+  --color-border: rgb(6 37 28 / 0.22);
+  --color-border-strong: #06251c;
+  color: var(--color-text);
+}
+.site .on-light :focus-visible,
+.site .on-light:focus-visible {
+  outline-color: #06251c;
+}
+.site .on-ink,
+.site.on-ink {
+  --color-bg: #0a3428;
+  --color-text: #ffffff;
+  --color-text-muted: #d6e7df;
+  --color-text-faint: #abcabd;
+  --color-border-strong: #5c9a85;
+  color: var(--color-text);
+  --color-surface-3: #1c4a3b;
+  --color-border: #1c4a3b;
+  background-color: var(--site-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .run-bar {
+    animation: run-bar-grow 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transform-origin: left;
+  }
+  [dir="rtl"] .run-bar {
+    transform-origin: right;
+  }
+}
+@keyframes run-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
 }

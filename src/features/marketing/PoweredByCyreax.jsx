@@ -12,7 +12,7 @@ export function PoweredByCyreax() {
   const { lang } = useLanguage()
   return (
     <div className="powered-by flex items-center gap-3">
-      <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-text-faint">{COPY[lang === "ar" ? "ar" : "en"]}</span>
+      <span className="text-sm text-text-faint">{COPY[lang === "ar" ? "ar" : "en"]}</span>
       <a
         href={CYREAX_URL}
         target="_blank"

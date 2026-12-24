@@ -7,7 +7,7 @@ import { localized, localizedList, en, ar } from "@/i18n/pricing"
 import { limitsFromForm, limitsToForm, linesToList, normalizeCard } from "../admin/PricingAdminPage"
 
 describe("pricing page", () => {
-  it("renders a plan as a reflective card with its price, features and call to action", () => {
+  it("renders a plan as a card with its price, features and call to action", () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>
         <PlanCard
@@ -24,7 +24,7 @@ describe("pricing page", () => {
         />
       </MemoryRouter>,
     )
-    expect(markup).toContain("reflective-card")
+    expect(markup).toContain("<article")
     expect(markup).toContain("$29")
     expect(markup).toContain("5 monitors")
     expect(markup).toContain('href="/sign-up"')
