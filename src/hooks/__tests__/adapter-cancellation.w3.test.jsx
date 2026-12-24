@@ -88,13 +88,14 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   document.body.replaceChildren()
+  window.dispatchEvent(new Event("helix:session-clearing"))
   vi.clearAllTimers()
 })
 afterAll(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 for (const domain of ["discovery"]) {
   describe(`${domain}: component through real API adapter to fetch`, () => {
-    for (const action of ["unmount", "navigation", "resubmit"]) {
+    for (const action of ["cancel", "resubmit"]) {
       it(`${action} rejects an actual native fetch with AbortError`, async () => {
         let nativeRequest
         // A data URL exercises native fetch cancellation without depending on an
@@ -109,8 +110,9 @@ for (const domain of ["discovery"]) {
         act(() => {
           void latest.submit({ query: "old", prompt: "old" })
           observed = nativeRequest.catch(error => error)
-          if (action === "unmount") { root.unmount(); root = null }
-          else if (action === "navigation") navigate("/away")
+        })
+        act(() => {
+          if (action === "cancel") latest.cancel()
           else void latest.submit({ query: "new", prompt: "new" })
         })
         expect(await observed).toMatchObject({ name: "AbortError" })
@@ -124,6 +126,8 @@ for (const domain of ["discovery"]) {
 
     for (const stage of ["submit", "poll", "results"]) {
       for (const action of ["unmount", "navigation", "resubmit", "cancel"]) {
+        // Leaving while the search is being created must not lose it; see discovery-reliability.w5.
+        if (stage === "submit" && (action === "unmount" || action === "navigation")) continue
         it(`${action} aborts a pending ${stage} fetch, not merely its state update`, async () => {
           transport(domain, stage)
           mount(useDiscoverySearch)

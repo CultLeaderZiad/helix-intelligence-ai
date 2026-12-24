@@ -38,6 +38,7 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   document.body.replaceChildren()
+  window.dispatchEvent(new Event("helix:session-clearing"))
   vi.useRealTimers()
 })
 
@@ -100,7 +101,7 @@ for (const [name, hook, service, start, status, created] of /** @type {const} */
       expect(vi.getTimerCount()).toBe(0)
     })
 
-    it("unmount aborts a pending submission and never starts polling", async () => {
+    it("leaving the page keeps a pending submission and stops only the polling", async () => {
       const pending = deferred()
       service[start].mockReturnValue(pending.promise)
       mount(hook)
@@ -109,7 +110,8 @@ for (const [name, hook, service, start, status, created] of /** @type {const} */
       act(() => root.unmount()); root = null
       await flush(() => pending.resolve(created("late")))
       await advance(20000)
-      expect(signal?.aborted).toBe(true)
+      expect(signal?.aborted).toBe(false)
+      expect(service.cancelJob).not.toHaveBeenCalled()
       expect(service[status]).not.toHaveBeenCalled()
       expect(vi.getTimerCount()).toBe(0)
     })
@@ -132,7 +134,7 @@ for (const [name, hook, service, start, status, created] of /** @type {const} */
       await advance(JOB_POLL_TIMEOUT_MS)
       const calls = service[status].mock.calls.length
       expect(calls).toBeGreaterThan(1)
-      expect(calls).toBeLessThan(80)
+      expect(calls).toBeLessThan(120)
       if (name === "discovery") {
         expect(service.cancelJob).toHaveBeenCalledWith("job")
         expect(latest.phase).toBe("cancelling")

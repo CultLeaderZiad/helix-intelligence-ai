@@ -1,10 +1,11 @@
 import React from "react"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "@/context/LanguageContext"
 import agentService from "@/services/api/agentService.api"
 import { sourceCards } from "@/features/agent/AnswerCard"
+import { resetChat } from "@/features/agent/chatStore"
 import { AGENT_COPY, AgentPage, ASSISTANT_NAME, mentionAt } from "../AgentPage"
 
 const renderPage = () => render(<LanguageProvider><MemoryRouter><AgentPage /></MemoryRouter></LanguageProvider>)
@@ -36,7 +37,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "limits").mockResolvedValue({ messages_used: 1, messages_per_day: 5, generations_used: 0, generations_per_day: 3 })
   vi.spyOn(agentService, "mentions").mockResolvedValue({ items: [SEARCH, DRAFT] })
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); act(resetChat) })
 
 describe("Ask Helix prompt box", () => {
   it("shows the assistant name and the real usage", async () => {
@@ -183,5 +184,23 @@ describe("mention detection and copy", () => {
     for (const key of Object.keys(AGENT_COPY.en)) expect(AGENT_COPY.ar[key], key).toBeTruthy()
     for (const key of Object.keys(AGENT_COPY.en.shortcuts)) expect(AGENT_COPY.ar.shortcuts[key].prompt, key).toBeTruthy()
     for (const key of Object.keys(AGENT_COPY.en.mentionTypes)) expect(AGENT_COPY.ar.mentionTypes[key], key).toBeTruthy()
+  })
+})
+
+describe("Leaving Ask Helix while it answers", () => {
+  it("keeps the question and shows the answer on return", async () => {
+    let answer
+    const ask = vi.spyOn(agentService, "ask").mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const page = renderPage()
+    typeInto("Which hook works?")
+    fireEvent.click(screen.getByRole("button", { name: "Send, hold to think harder" }))
+    await waitFor(() => expect(ask).toHaveBeenCalled())
+    page.unmount()
+    expect(ask.mock.calls[0][3].signal.aborted).toBe(false)
+
+    await act(async () => answer({ answer: "The price hook.", sources: [] }))
+    renderPage()
+    expect(screen.getByText("Which hook works?")).toBeTruthy()
+    expect(screen.getByText("The price hook.")).toBeTruthy()
   })
 })
