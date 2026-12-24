@@ -33,9 +33,9 @@ export function PricingPage() {
     <div className="site flex min-h-dvh flex-col bg-bg">
       <SkipToContent targetId="main-content" />
       <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 text-center sm:px-6">
-          <h1 className="mx-auto max-w-4xl text-balance text-4xl font-black leading-tight text-text sm:text-6xl rtl:leading-[1.4]">{c.title}</h1>
+      <main id="main-content" tabIndex={-1} className="grid-backdrop flex-1 focus:outline-none">
+        <section className="mx-auto max-w-7xl border-border bg-bg px-5 pb-20 pt-16 text-center sm:px-10 xl:border-x">
+          <h1 className="mx-auto max-w-4xl text-balance text-3xl font-bold leading-tight text-text sm:text-5xl rtl:leading-[1.4]">{c.title}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-pretty text-lg leading-8 text-text-muted">{loading || error ? null : c.bodyShort(planTrialDays)}</p>
 
           <div className="mt-12 flex flex-wrap items-stretch justify-center gap-5">

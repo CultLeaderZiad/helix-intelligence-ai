@@ -16,9 +16,9 @@ export function AccessSection() {
 
   return (
     <section id="access" className="scroll-mt-16">
-      <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
-        <h2 className="text-4xl font-black leading-tight text-text sm:text-6xl rtl:leading-[1.4]">{c.plansTitle}</h2>
-        <p className="mt-4 text-lg leading-8 text-text-muted">{c.plansBody}</p>
+      <div className="px-5 py-16 sm:px-10 sm:py-20">
+        <h2 className="text-3xl font-bold leading-tight text-text sm:text-4xl rtl:leading-[1.5]">{c.plansTitle}</h2>
+        <p className="mt-3 text-base leading-7 text-text-muted">{c.plansBody}</p>
 
         {plans.length > 0 ? (
           <ul className="mt-12 grid border-t border-border md:auto-cols-fr md:grid-flow-col">
@@ -27,7 +27,7 @@ export function AccessSection() {
                 <h3 className="text-lg font-semibold text-text"><bdi>{plan.name}</bdi></h3>
                 {plan.price_monthly > 0 ? (
                   <p className="mt-2 flex items-baseline gap-2">
-                    <bdi className="tnum text-5xl font-black text-text">{formatPrice(plan.price_monthly)}</bdi>
+                    <bdi className="tnum text-4xl font-bold text-text">{formatPrice(plan.price_monthly)}</bdi>
                     <span className="text-sm text-text-faint">{localized(plan.pricing?.period, lang) || c.perMonth}</span>
                   </p>
                 ) : null}

@@ -40,11 +40,11 @@ export function MarketingFooter() {
   const pricing = usePricingCopy()
 
   return (
-    <footer className="site on-ink text-text-muted">
+    <footer className="site border-t border-border bg-bg text-text-muted">
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
         <div className="grid grid-cols-2 gap-12 md:grid-cols-12">
           <div className="flex flex-col gap-4 col-span-2 md:col-span-5">
-            <Link to="/" className="text-3xl font-black text-white">
+            <Link to="/" className="text-2xl font-bold text-text">
               Helix Intelligence
             </Link>
             <p className="max-w-sm text-base leading-7 text-text-muted">{c.footerTagline}</p>

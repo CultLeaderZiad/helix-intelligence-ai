@@ -23,11 +23,11 @@ export function RunTimeline() {
   const [min, setMin] = useState(0)
 
   return (
-    <figure className="on-ink rounded px-5 py-5 sm:px-8 sm:py-7">
+    <figure className="corner-marks border border-border bg-surface px-5 py-5 sm:px-8 sm:py-7">
       <figcaption className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <span className="text-sm text-text">
           {c.timelineTitle}
-          <span className="ms-3 text-text-faint">{c.timelineExample}</span>
+          <span className="label-mono ms-3">{c.timelineExample}</span>
         </span>
         <span role="group" aria-label={c.timelineFilter} className="flex flex-wrap items-center gap-1">
           {PRESETS.map((days) => (
@@ -72,7 +72,7 @@ export function RunTimeline() {
                 <span
                   className={cn(
                     "run-bar absolute inset-y-0 rounded-sm",
-                    stopped ? "border-2 border-border-strong" : i === 0 ? "bg-accent" : "bg-white",
+                    stopped ? "border-2 border-border-strong" : i === 0 ? "bg-accent" : "bg-border-strong",
                   )}
                   style={{ insetInlineStart: pct(WINDOW - run.start), width: pct(days), animationDelay: `${i * 40}ms` }}
                 />

@@ -58,7 +58,7 @@ export function PublicHeader() {
   return (
     <>
       <UpdatesBanner />
-      <header className="site sticky top-0 z-50 bg-bg">
+      <header className="site sticky top-0 z-50 border-b border-border bg-bg">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center gap-3 px-5 sm:px-8 lg:grid lg:grid-cols-[12.5rem_minmax(0,1fr)_12.5rem]">
           <div className="hidden items-center gap-4 lg:flex">
             <LanguageSwitcher />
@@ -83,8 +83,8 @@ export function PublicHeader() {
               itemStyle="pill"
               hoverEffect="fill"
               indicator="dot"
-              barColor="#0a3d2e"
-              textColor="#ffffff"
+              barColor="#0c231b"
+              textColor="#eef5f1"
               highlightColor="#d7ff4f"
               highlightTextColor="#06251c"
               ariaLabel={t("primaryNavigation")}

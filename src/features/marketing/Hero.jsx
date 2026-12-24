@@ -8,8 +8,8 @@ export function Hero() {
   const trialDays = useTrialDays()
 
   return (
-    <section className="mx-auto max-w-7xl px-5 pt-12 sm:px-8 sm:pt-16">
-      <h1 className="text-[clamp(2.5rem,7.4vw,6.25rem)] font-black leading-[1.08] text-text rtl:text-[clamp(2.5rem,5.8vw,5rem)] rtl:leading-[1.35]">
+    <section className="px-5 py-14 sm:px-10 sm:py-20">
+      <h1 className="text-[clamp(2.25rem,5vw,4rem)] font-bold leading-[1.12] text-text rtl:leading-[1.4]">
         <span className="block">{c.heroTitle}</span>
         <span className="block text-accent">{c.heroTitleAccent}</span>
       </h1>
@@ -26,13 +26,8 @@ export function Hero() {
           {trialDays > 0 ? <p className="mt-3 text-sm text-text-faint">{c.trialNote(trialDays)}</p> : null}
         </div>
       </div>
-      {/* The billboard: the board, then its two legs standing on the next section. */}
-      <div className="mt-12 lg:mx-14">
+      <div className="mt-14">
         <RunTimeline />
-        <div className="flex justify-between px-[18%]" aria-hidden="true">
-          <span className="on-ink h-16 w-4 sm:h-24 sm:w-6" />
-          <span className="on-ink h-16 w-4 sm:h-24 sm:w-6" />
-        </div>
       </div>
     </section>
   )

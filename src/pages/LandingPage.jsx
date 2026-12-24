@@ -31,11 +31,14 @@ export function LandingPage() {
       <SkipToContent targetId="main-content" />
 
       <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        <Hero />
-        <ProductSection />
-        <RulesSection />
-        <AccessSection />
+      <main id="main-content" tabIndex={-1} className="grid-backdrop flex-1 focus:outline-none">
+        {/* One framed sheet: every section shares its edges, colours and hairlines. */}
+        <div className="mx-auto max-w-7xl divide-y divide-border border-border bg-bg xl:border-x">
+          <Hero />
+          <ProductSection />
+          <RulesSection />
+          <AccessSection />
+        </div>
       </main>
       <MarketingFooter />
 
