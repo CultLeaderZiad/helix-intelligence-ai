@@ -450,20 +450,6 @@ class MetapiProvider(ScraperProvider):
             if keyword_items is None:
                 return []
             searched_all = False
-            match = find_page(keyword_items)
-            page_term = search_query
-            english, english_items = None, None
-            if english_search:
-                if match:
-                    english_search.needed = False
-                else:
-                    english, english_items = await english_search.result(progress_callback)
-                if english_items:
-                    self.also_searched = page_term = english
-                    brand_names.append(english)
-                    known = {str(i.get("provider_id")) for i in english_items}
-                    keyword_items = english_items + [i for i in keyword_items if str(i.get("provider_id")) not in known]
-                    match = find_page(keyword_items)
             if not keyword_items:
                 # Nothing contains the exact phrase (a lesser-known name, a typo, or word order):
                 # one looser pass, so any search gets whatever Meta really has for those words.
@@ -485,7 +471,20 @@ class MetapiProvider(ScraperProvider):
                     return []
                 keyword_items = loose_items
                 searched_all = loose_payload["active_status"] == "all"
-                match = find_page(keyword_items)
+
+            match = find_page(keyword_items)
+            page_term = search_query
+            english = None
+            if english_search and match:
+                english_search.needed = False
+            elif english_search:
+                english, english_items = await english_search.result(progress_callback)
+                if english_items:
+                    self.also_searched = page_term = english
+                    brand_names.append(english)
+                    known = {str(i.get("provider_id")) for i in english_items}
+                    keyword_items = english_items + [i for i in keyword_items if str(i.get("provider_id")) not in known]
+                    match = find_page(keyword_items)
             # After an all-ads pass there is nothing more to find: asking again only costs time and records.
             # The English pass reads all ads too, so it takes the place of this one.
             if not match and not english and not searched_all and self.resolve_count and not (filters or {}).get("active_status"):

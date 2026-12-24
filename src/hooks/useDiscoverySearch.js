@@ -586,7 +586,8 @@ export function useDiscoverySearch() {
   /** Put finished results away so the page can show a saved search. A running search is left alone. */
   function clearResults() {
     const context = activeJobRef.current
-    if (context && !isTerminalStatus(context.status)) return
+    // The refs also catch a search that started after this function was created.
+    if (isBusy || getPendingSubmit() || (context && !isTerminalStatus(context.status))) return
     operationRef.current += 1
     lifecycle.invalidate()
     pollStateRef.current = null
