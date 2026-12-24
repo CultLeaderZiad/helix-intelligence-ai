@@ -602,9 +602,10 @@ export function useDiscoverySearch() {
 
   function retry() {
     const context = activeJobRef.current
+    // The search itself worked: read its results again, never buy a second one.
     if (
       context?.status === "succeeded" &&
-      phase === PHASE.TIMED_OUT &&
+      (phase === PHASE.TIMED_OUT || phase === PHASE.ERROR) &&
       activeJobId.current
     ) {
       const run = lifecycle.begin(() => onJobDeadline(context.operationId))

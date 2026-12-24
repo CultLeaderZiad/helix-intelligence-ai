@@ -49,6 +49,7 @@ function fromServerDraft(row) {
     query: row.query,
     requirements: row.notes || "",
     filters: row.filters || {},
+    jobId: row.job_id || null,
     timestamp: row.created_at || new Date().toISOString(),
     server: true,
   }
@@ -71,7 +72,7 @@ function fromServerJob(job) {
 
 /**
  * Server history is the source of truth; a local entry for the same query
- * wins only when it still holds results in memory. Newest first, 15 max.
+ * wins only when it is the same job and still holds results in memory. Newest first, 15 max.
  */
 function mergeHistory(local, server) {
   const byQuery = new Map()
@@ -84,7 +85,9 @@ function mergeHistory(local, server) {
       continue
     }
     const newer = new Date(entry.timestamp || 0) > new Date(existing.timestamp || 0) ? entry : existing
-    const withItems = entry.items?.length ? entry : existing.items?.length ? existing : null
+    // Repeats of a query are separate searches, so results never move from one job to another.
+    const sameJob = (entry.job_id || entry.jobId) === (existing.job_id || existing.jobId)
+    const withItems = !sameJob ? null : entry.items?.length ? entry : existing.items?.length ? existing : null
     byQuery.set(key, withItems && withItems !== newer ? { ...newer, items: withItems.items, total: withItems.total } : newer)
   }
   return [...byQuery.values()]
@@ -299,9 +302,10 @@ export function SearchProvider({ children }) {
     const title = (draft.title || query).trim()
     const notes = (draft.requirements || draft.notes || "").trim()
     const filters = draft.filters || {}
+    const jobId = draft.jobId || null
     if (canUseServer) {
       // Throws on failure so the caller can tell the user it was not saved.
-      const saved = fromServerDraft(await discoverService.saveDraft({ title, query, notes, filters }))
+      const saved = fromServerDraft(await discoverService.saveDraft({ title, query, notes, filters, ...(jobId ? { job_id: jobId } : {}) }))
       setDrafts((prev) => [saved, ...prev.filter((d) => d.id !== saved.id)])
       return saved
     }
@@ -311,6 +315,7 @@ export function SearchProvider({ children }) {
       query,
       requirements: notes,
       filters,
+      jobId,
       timestamp: new Date().toISOString(),
     }
     setDrafts((prev) => [entry, ...prev.filter((d) => d.id !== entry.id)].slice(0, 30))

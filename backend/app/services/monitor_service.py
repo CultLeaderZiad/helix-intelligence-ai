@@ -8,8 +8,8 @@ what the monitor saw last time.
 Two things this deliberately does not reuse:
 
 ``trigger_search``
-    It answers from a 12-hour dedup cache, which would make any cadence shorter
-    than 12 hours silently return the previous job and report no changes.
+    It is the paid, user-started path: it charges a credit, counts against the
+    daily search cap and joins an identical search that is still running.
 
 A failed run is billed the same way as a failed Discover search: the credit
 stays charged. The owner is told via an in-app notification, and via email

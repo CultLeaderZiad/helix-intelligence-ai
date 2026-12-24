@@ -27,12 +27,11 @@ beforeEach(() => {
   globalThis.IntersectionObserver = /** @type {any} */ (class { observe() {} unobserve() {} disconnect() {} })
   vi.spyOn(discoverService, "getJobStatus").mockResolvedValue({ job_id: "j1", status: "succeeded", records_found: 1 })
   vi.spyOn(discoverService, "getJobResults").mockResolvedValue(RESULTS)
-  vi.spyOn(discoverService, "getStoredResults").mockResolvedValue({ job_id: "j2", total: 1, items: [ad("t1", "Talabat")], searched_at: "2026-12-23T00:00:00Z" })
   saveActiveSearch("j1", { query: "adidas.com", filters: {}, sort: "best_match", query_language: "en" })
 })
 afterEach(() => { cleanup(); clearActiveSearch(); vi.restoreAllMocks() })
 
-it("names the results after their own search, and opens a saved search in their place", async () => {
+it("names results after their own search, runs every search again, and opens saved results from drafts", async () => {
   render(<LanguageProvider><MemoryRouter><SearchProvider><TelemetryProvider><DiscoverPage /></TelemetryProvider></SearchProvider></MemoryRouter></LanguageProvider>)
   await waitFor(() => expect(saved()?.query).toBe("adidas.com"))
 
@@ -42,10 +41,24 @@ it("names the results after their own search, and opens a saved search in their 
   expect(document.body.textContent).not.toContain('"طلبات"')
   expect(saved().query).toBe("adidas.com")
 
+  // The same words again start a new search; nothing old is offered or shown.
+  fireEvent.change(box, { target: { value: "adidas.com" } })
+  const search = vi.spyOn(discoverService, "search").mockResolvedValue({ job_id: "j3", status: "succeeded" })
+  vi.spyOn(discoverService, "getJobResults").mockImplementation(async (id) => (
+    { total: 1, items: [id === "j2" ? ad("t1", "Talabat") : ad("a3", "Fresh")], took_ms: 5, page: 1 }))
   fireEvent.click(screen.getByRole("button", { name: /Run Discover Search/ }))
-  fireEvent.click(await screen.findByRole("button", { name: /View stored results/ }))
-  await waitFor(() => expect(document.body.textContent).toContain('"طلبات"'))
-  expect(document.body.textContent).not.toContain('"adidas.com"')
-  expect(document.body.textContent).toContain("Talabat")
+  await waitFor(() => expect(document.body.textContent).toContain("Fresh headline"))
+  expect(search).toHaveBeenCalledOnce()
   expect(document.body.textContent).not.toContain("Adidas headline")
+
+  fireEvent.click(screen.getByRole("button", { name: /Drafts & history/ }))
+  fireEvent.click(screen.getByRole("tab", { name: /Save current/ }))
+  expect(document.body.textContent).toContain("The 1 ads on screen")
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }))
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("helix_saved_drafts_u1"))[0].jobId).toBe("j3"))
+  fireEvent.click(screen.getByRole("tab", { name: /Saved drafts/ }))
+  fireEvent.click(screen.getByRole("button", { name: /Open results/ }))
+  await waitFor(() => expect(discoverService.getJobResults).toHaveBeenLastCalledWith("j3", { page: 1, page_size: 20 }))
+  await waitFor(() => expect(document.body.textContent).toContain("Fresh headline"))
+  expect(search).toHaveBeenCalledOnce()
 })

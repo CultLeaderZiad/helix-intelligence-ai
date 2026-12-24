@@ -171,6 +171,7 @@ export const en = {
   draftsSaveFailed: "The draft was not saved. Try again.",
   draftsDeleteFailed: "The draft could not be deleted. Try again.",
   draftsFiltersNote: "Your current filters are saved with it.",
+  draftsResultsNote: (n) => `The ${n} ads on screen and your filters are saved with it.`,
 }
 
 export const ar = {
@@ -336,6 +337,7 @@ export const ar = {
   draftsSaveFailed: "لم تُحفظ المسودة. حاول مرة أخرى.",
   draftsDeleteFailed: "تعذّر حذف المسودة. حاول مرة أخرى.",
   draftsFiltersNote: "تُحفظ عوامل التصفية الحالية معها.",
+  draftsResultsNote: (n) => `تُحفظ معها النتائج المعروضة (${n} إعلان) وعوامل التصفية الحالية.`,
 }
 
 const copy = { en, ar }
